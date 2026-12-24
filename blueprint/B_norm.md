@@ -8,3 +8,10 @@
    Small `γ`: `ρ^{2n+2} ≥ 1 - (2n+2)γ/n ≥ 1 - 4γ` (Bernoulli, `one_add_mul_le_pow`), `n ≥ 1`; for `n = 0` the annulus is empty (`γ/0 = 0`); `γ₀ = min 1 (ε/4)`.
 6. `bergmanSq_add_le`: `‖f+g‖² ≤ 2‖f‖²+2‖g‖²` pointwise; `lintegral_add_left'` with `f` a.e. measurable on `𝔻` (continuous on an open set).
 7. **Density**: `f` has a Taylor series `∑ a_k z^k` in `𝔻` (`DifferentiableOn.hasFPowerSeriesOnBall` or `Complex.hasSum_taylorSeries_on_ball`). `f - ∑_{k<N}` has the coefficients `a_k`, `k ≥ N`; by (6) its norm is the tail of a finite sum `∑' |a_k|²/(k+1)`, which tends to `0` (`ENNReal.tendsto_tsum_compl_atTop_zero` or `tendsto_sum_nat_add`).
+
+## Implementation notes (B)
+- Parseval is taken on `AddCircle (2π)` instead of `UnitAddCircle`, so that
+  `AddCircle.lintegral_preimage` gives the integral over `(0, 2π]` without a change of variables.
+- For a disc of radius `R`, the absolute summability of `a_k r^k`, `r < R`, comes from
+  `FormalMultilinearSeries.le_radius_of_tendsto` at some `s ∈ (r, R)`, and the continuity of `f` from
+  `continuousOn_tsum`. The function given to the polar formula is `‖f‖ₑ²` on the disc and `0` outside.
