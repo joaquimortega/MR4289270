@@ -17,3 +17,6 @@
    Printed (iii) false: `α_n = 1-2γ/n` for `n>2γ`, `(1-γ/n)/2` for `γ<n≤2γ`, `1/2` for `n≤γ`; it is in `(0,1)`, less than `1-γ/n` for `n>γ`, and tends to `1`. In (⇐) one may take `a ≥ 0`.
 9. **Weak limit.** `weaklyConverges_iff`: `|sω_k|=1-γ/n>r` for large `n`, `|β_n| → 0`; and `0` is near `β_n`.
 10. **`{0}` is not PT-sampling**: `f(z)=z`, norm `1`, `M_{{0}}f=0`.
+
+## Implementation notes (`NoHardySampling`)
+* As in the document: finite Blaschke products replace the infinite product of the paper.
