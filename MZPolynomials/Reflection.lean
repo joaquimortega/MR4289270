@@ -54,20 +54,6 @@ theorem ne_zero_of_mem_wideAnnulus {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 *
     (ha : a ∈ wideAnnulus γ n) : a ≠ 0 :=
   norm_pos_iff.1 (lt_of_lt_of_le (by norm_num) (half_le_norm_of_mem_wideAnnulus hγ hn ha))
 
-/-- The kernel of `𝒫ₙ` does not vanish on the diagonal. -/
-theorem hardyKernelN_self_ne_zero (n : ℕ) (z : ℂ) : hardyKernelN n z z ≠ 0 :=
-  norm_pos_iff.1 (one_pos.trans_le (one_le_norm_hardyKernelN_self n z))
-
-/-- Parseval's identity on the unit circle for a polynomial of degree at most `n`. -/
-theorem circleAverage_norm_eval_sq_of_natDegree_le {p : ℂ[X]} {n : ℕ} (hp : p.natDegree ≤ n) :
-    Real.circleAverage (fun z ↦ ‖p.eval z‖ ^ 2) 0 1 =
-      ∑ k ∈ Finset.range (n + 1), ‖p.coeff k‖ ^ 2 := by
-  rw [circleAverage_norm_eval_sq]
-  simp only [one_pow, mul_one]
-  refine Finset.sum_subset (Finset.range_mono (by lia)) fun k _ hk ↦ ?_
-  rw [coeff_eq_zero_of_natDegree_lt (by simpa [Nat.lt_succ_iff] using hk), norm_zero,
-    zero_pow two_ne_zero]
-
 /-- The norm of `z - a` against that of `1 - ā z`. -/
 private lemma sq_norm_sub_sub_sq_norm (a z : ℂ) :
     ‖z - a‖ ^ 2 - ‖1 - conj a * z‖ ^ 2 = (1 - ‖z‖ ^ 2) * (‖a‖ ^ 2 - 1) := by

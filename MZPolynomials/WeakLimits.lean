@@ -515,7 +515,8 @@ private lemma weaklyConverges_of_forall_near {Λ : ℕ → Set ℂ} {L : Set ℂ
 /-- The convergence of the sampling sums is false, even for sets with one point, if the limit has a
 point in the boundary of the disc `B`. -/
 theorem tendsto_sampleSum_printed_false :
-    ∃ (Λ : ℕ → Set ℂ) (L : Set ℂ), (∀ n, Λ n ⊆ ball 0 1) ∧ (∀ n, (Λ n).Subsingleton) ∧
+    ∃ (Λ : ℕ → Set ℂ) (L : Set ℂ), (∀ n, Λ n ⊆ ball 0 1) ∧ L ⊆ ball 0 1 ∧
+      (∀ n, (Λ n).Subsingleton) ∧
       WeaklyConverges Λ L ∧ ¬ Tendsto (fun n ↦ sampleSum bergmanKernel
         (Λ n ∩ closedBall 0 (1 / 2)) fun _ ↦ 1) atTop
         (𝓝 (sampleSum bergmanKernel (L ∩ closedBall 0 (1 / 2)) fun _ ↦ 1)) := by
@@ -537,12 +538,14 @@ theorem tendsto_sampleSum_printed_false :
     have h4 : Tendsto (fun n : ℕ ↦ 1 / ((n : ℝ) + 4)) atTop (𝓝 0) :=
       tendsto_const_nhds.div_atTop (tendsto_atTop_add_const_right _ _ tendsto_natCast_atTop_atTop)
     simpa [hx] using h4.const_add (1 / 2 : ℝ)
-  refine ⟨fun n ↦ {(x n : ℂ)}, {((1 / 2 : ℝ) : ℂ)}, hΛ, fun n ↦ subsingleton_singleton, ?_, ?_⟩
-  · refine weaklyConverges_of_forall_near hΛ ?_ fun ε hε ↦ ?_
-    · rw [singleton_subset_iff, mem_ball_zero_iff, Complex.norm_of_nonneg (by norm_num)]
-      norm_num
-    · filter_upwards [Metric.tendsto_nhds.1 htend ε hε] with n hn
-      simpa using hn
+  have hLball : ({((1 / 2 : ℝ) : ℂ)} : Set ℂ) ⊆ ball 0 1 := by
+    rw [singleton_subset_iff, mem_ball_zero_iff, Complex.norm_of_nonneg (by norm_num)]
+    norm_num
+  refine ⟨fun n ↦ {(x n : ℂ)}, {((1 / 2 : ℝ) : ℂ)}, hΛ, hLball, fun n ↦ subsingleton_singleton,
+    ?_, ?_⟩
+  · refine weaklyConverges_of_forall_near hΛ hLball fun ε hε ↦ ?_
+    filter_upwards [Metric.tendsto_nhds.1 htend ε hε] with n hn
+    simpa using hn
   have h0 : ∀ n, ({(x n : ℂ)} ∩ closedBall 0 (1 / 2) : Set ℂ) = ∅ := fun n ↦ by
     rw [singleton_inter_eq_empty, mem_closedBall_zero_iff, hnorm, not_le]
     exact hx0 n
@@ -563,8 +566,8 @@ theorem tendsto_sampleSum_printed_false :
 /-- (25) is false: there may be no multiplicities `m(λ)` for which the sums converge, although the
 limit has no point in the boundary of `B`. (The sum over a subsequence may converge.) -/
 theorem eq25_printed_false :
-    ∃ (Λ : ℕ → Set ℂ) (L : Set ℂ), (∀ n, Λ n ⊆ ball 0 1) ∧ (∀ n, (Λ n).encard ≤ 2) ∧
-      WeaklyConverges Λ L ∧ L ∩ sphere 0 (1 / 2) = ∅ ∧ ¬ ∃ s : ℝ≥0∞,
+    ∃ (Λ : ℕ → Set ℂ) (L : Set ℂ), (∀ n, Λ n ⊆ ball 0 1) ∧ L ⊆ ball 0 1 ∧
+      (∀ n, (Λ n).encard ≤ 2) ∧ WeaklyConverges Λ L ∧ L ∩ sphere 0 (1 / 2) = ∅ ∧ ¬ ∃ s : ℝ≥0∞,
         Tendsto (fun n ↦ sampleSum bergmanKernel (Λ n ∩ closedBall 0 (1 / 2)) fun _ ↦ 1) atTop
           (𝓝 s) := by
   set x : ℕ → ℂ := fun n ↦ (((n : ℝ) + 3)⁻¹ : ℝ)
@@ -595,7 +598,7 @@ theorem eq25_printed_false :
     have h3 : Tendsto (fun n : ℕ ↦ ((n : ℝ) + 3)⁻¹) atTop (𝓝 0) :=
       (tendsto_atTop_add_const_right _ _ tendsto_natCast_atTop_atTop).inv_tendsto_atTop
     exact (Complex.continuous_ofReal.tendsto 0).comp h3
-  refine ⟨Λ, {0}, hΛ, fun n ↦ ?_, ?_, ?_, ?_⟩
+  refine ⟨Λ, {0}, hΛ, by simp, fun n ↦ ?_, ?_, ?_, ?_⟩
   · exact (encard_le_encard (hsub n)).trans (encard_pair (hx0 n)).le
   · refine weaklyConverges_of_forall_near hΛ (by simp) fun ε hε ↦ ?_
     filter_upwards [Metric.tendsto_nhds.1 htend ε hε] with n hn

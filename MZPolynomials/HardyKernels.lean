@@ -95,6 +95,12 @@ theorem circleAverage_norm_eval_sq (p : ℂ[X]) (ρ : ℝ) :
       ∑ k ∈ Finset.range (p.natDegree + 1), ‖p.coeff k‖ ^ 2 * ρ ^ (2 * k) :=
   circleAverage_eq_sum_range le_rfl ρ
 
+/-- Parseval's identity on the unit circle for a polynomial of degree at most `n`. -/
+theorem circleAverage_norm_eval_sq_of_natDegree_le {p : ℂ[X]} {n : ℕ} (hp : p.natDegree ≤ n) :
+    Real.circleAverage (fun z ↦ ‖p.eval z‖ ^ 2) 0 1 =
+      ∑ k ∈ Finset.range (n + 1), ‖p.coeff k‖ ^ 2 := by
+  simp only [circleAverage_eq_sum_range hp, one_pow, mul_one]
+
 /-- Polynomials belong to the Hardy space. -/
 theorem memHardy_eval (p : ℂ[X]) : MemHardy fun z ↦ p.eval z := by
   refine ⟨p.differentiable.differentiableOn, ?_⟩
@@ -226,11 +232,24 @@ theorem norm_hardyKernelN_self (n : ℕ) (z : ℂ) :
   rw [h, Complex.norm_real, Real.norm_of_nonneg]
   exact Finset.sum_nonneg fun k _ ↦ by positivity
 
+/-- The kernel of `𝒫ₙ` on the diagonal is at most the one of `H²`. -/
+theorem norm_hardyKernelN_self_le (n : ℕ) {z : ℂ} (hz : ‖z‖ < 1) :
+    ‖hardyKernelN n z z‖ ≤ (1 - ‖z‖ ^ 2)⁻¹ := by
+  have h1 : ‖z‖ ^ 2 < 1 := pow_lt_one₀ (norm_nonneg _) hz two_ne_zero
+  rw [norm_hardyKernelN_self]
+  simp only [pow_mul]
+  rw [← tsum_geometric_of_lt_one (by positivity) h1]
+  exact (summable_geometric_of_lt_one (by positivity) h1).sum_le_tsum _ fun _ _ ↦ by positivity
+
 /-- The kernel of `𝒫ₙ` is at least `1` on the diagonal. -/
 theorem one_le_norm_hardyKernelN_self (n : ℕ) (z : ℂ) : 1 ≤ ‖hardyKernelN n z z‖ := by
   rw [norm_hardyKernelN_self]
   refine le_of_eq_of_le (by simp) (Finset.single_le_sum (f := fun k ↦ ‖z‖ ^ (2 * k))
     (fun k _ ↦ by positivity) (Finset.mem_range.2 n.succ_pos))
+
+/-- The kernel of `𝒫ₙ` does not vanish on the diagonal. -/
+theorem hardyKernelN_self_ne_zero (n : ℕ) (z : ℂ) : hardyKernelN n z z ≠ 0 :=
+  norm_pos_iff.1 (one_pos.trans_le (one_le_norm_hardyKernelN_self n z))
 
 /-- The kernel of the Hardy space on the diagonal. -/
 theorem norm_hardyKernel_self {z : ℂ} (hz : ‖z‖ < 1) : ‖hardyKernel z z‖ = 1 / (1 - ‖z‖ ^ 2) := by
