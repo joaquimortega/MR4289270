@@ -39,6 +39,9 @@ Errors (E), clarifications (C) and possible simplifications (S) found in K. Grö
 - **S-04 (Theorem 2.12, Step 3).** For a finite subset of `Λ`, weak convergence gives directly the upper inequality for polynomials, without Lemma 2.6.
 - **S-05 (no sampling sets for `H²`).** Finite Blaschke products are enough: with `f=B_F`, `F ⊆ Λ` finite, `A ≤ ∑_{Λ∖F}(1-|λ|²)`, which is as small as we want. (Used.)
 - **S-06 (Example (iii)).** Write `p=r+c(z^n-s^n)`, `deg r<n`; this gives the exact condition of E-10.
+- **S-07 (Lemma 2.3 (ii)).** No mean value inequality is needed: factor `z^k-w^k = (z-w)∑ z^i w^{k-1-i}` in the sum of the kernel. (Used.)
+- **S-08 (Lemma 3.1, upper bound).** With `K_n(s)=∑_{k≤n}s^{2k}`, the reflection `K_n(1/s)=s^{-2n}K_n(s)` and `K_n(1-x) ≤ 1/x` give the bound outside the disc from the one inside, with the same constants. (Used.)
+- **S-09 (Proposition 2.4, partition into separated sets).** Take out a maximal subfamily with disjoint discs; the bound for the overlap goes down by one; repeat. No enumeration of `Λ` is needed. (Used.)
 
 ## Not in Lean
 The remarks quoted from the literature without a proof (the `A^p` version, the density theorem of Seip, the theorem of Thomas on PT-sampling sets, the boundary values of `H²`) and the last remark of the paper on the weak limit in `ℂ`.
@@ -47,4 +50,4 @@ The remarks quoted from the literature without a proof (the `A^p` version, the d
 The PDF (journal) is the source. The TeX is arXiv:2005.14176v1. The mathematics is the same; the text extraction of the formulas explains the low similarity. Differences seen: Lemma 3.3 has `n>2γ` in the TeX and `n>4γ` in the PDF (right); (34) has `1-e^{-4γ}` in the TeX and `1-e^{-2γ}` in the PDF (right); in Step 2 of Theorem 2.12 the TeX has `|z|>r-δ` and the PDF `|z|>r-δ(1-r)` (right); Lemma 2.2 (ii), proof, has `n ≥ 3` in the TeX and `n ≥ 4` in the PDF (right); the condition `γ ≥ 1`, `n ≥ 1` after (15) is only in the PDF; the `#` in Proposition 2.4 (iii) is missing in the TeX; the exponents `-2` in the proof of Proposition 2.7 (ii) are `-1` in the TeX; in Theorem 2.12 the PDF has the multiplicities `m(λ)` in Step 3, `≤ c_γ⁻¹∑` for `III_n` and cites (18) for `II_n`; Step 1 of Lemma 3.3 was rewritten in the PDF for `n > 4γ` (the argument of the TeX fails for `2γ < n < 4γ`).
 
 ## How the formalized proofs compare with those of the paper
-The proofs follow the paper. Changes: E-05, E-06, E-07, E-08 (repairs); S-01, S-05; Theorem 2.12, Step 3, uses the geometric description, as the paper suggests after the proof; the proofs that the paper quotes or omits (Proposition 2.4, Lemma 2.5, Theorem 2.10, the Remark) are ours or standard.
+The proofs follow the paper. Changes: E-05, E-06, E-07, E-08 (repairs); S-01, S-05, S-07, S-08, S-09; the reproducing property of `k` for polynomials is the limit of the one of `k_n` by dominated convergence, and the general case follows by density; Theorem 2.12, Step 3, uses the geometric description, as the paper suggests after the proof; the proofs that the paper quotes or omits (Proposition 2.4, Lemma 2.5, Theorem 2.10, the Remark) are ours or standard.
