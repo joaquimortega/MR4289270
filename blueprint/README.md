@@ -6,19 +6,19 @@ Lean: library `MZPolynomials`, namespace `MZPolynomials`; dependency AnalysisToo
 |---|---|---|---|
 | `Defs` | all definitions | A | – |
 | `SampleSum` | sampling sums | A | Defs |
-| `BergmanNorm` | 2.1: (5)–(8), Corollary 2.1, density | B | Defs |
-| `BergmanKernels` | 2.2: (9), (10), Lemmas 2.2, 2.3 | C | BergmanNorm, SampleSum |
-| `Separation` | 2.3: (16)–(18), Lemma 2.6, Proposition 2.4 | D | BergmanKernels |
+| `BergmanNorm` | 2.1: (5)–(8), Corollary 2.1, density | B | SampleSum |
+| `BergmanKernels` | 2.2: (9), (10), Lemmas 2.2, 2.3 | C | BergmanNorm |
+| `Separation` | 2.3: (16)–(18), Lemma 2.6, Proposition 2.4 | D | BergmanKernels, SampleSum |
 | `SamplingSubset` | Lemma 2.5 (Seip) | D | Separation |
 | `UpperMZ` | Proposition 2.7, Corollary 2.8, Theorem 2.9 | E | Separation |
-| `CarlesonSequences`, `BergmanMetric` | Theorem 2.10 and the Remark | F | Separation; UpperMZ |
+| `CarlesonSequences`, `BergmanMetric` | Theorem 2.10 and the Remark | F | Separation |
 | `SamplingToMZ` | Theorem 2.11 = 1.1 (i) | G | SamplingSubset |
 | `WeakLimits` | 2.5: weak limits, (25) | G | Separation |
 | `MZToSampling` | Theorem 2.12 = 1.1 (ii) | G | SamplingToMZ, UpperMZ, WeakLimits |
 | `HardyKernels` | 3.1: (28)–(35), Lemma 3.1 | H | BergmanNorm, SampleSum |
 | `Reflection`, `TorusToHardy` | Lemma 3.3, Theorems 3.2, 1.2 | I | HardyKernels |
 | `NoHardySampling` | no sampling sets in `H²` | J | HardyKernels |
-| `Example` | the example (43), last remarks | J | HardyKernels, WeakLimits |
+| `Example` | the example (43), last remarks | J | Reflection, WeakLimits |
 
 Notation of the documents: `K_n(z) = k_n(z,z)`, `‖p‖²` the norm of the section, `𝔻` the disc, `B(a,r)` discs, `|E|` area.
-Rules for proofs: `GUIDE_impl.md`. Referees: `GUIDE_review.md`.
+Rules for proofs: `GUIDE_impl.md`. Referees: `GUIDE_review.md`. Quality pass: `GUIDE_quality.md`, `QUALITY_PASS.md`.

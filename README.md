@@ -58,10 +58,10 @@ Not formalized: the `A^p` version mentioned after Theorem 2.12, the density theo
 
 ## Checks
 
-- [comparator](https://github.com/leanprover/comparator) checks the @NTHM@ main theorems. `MZPolynomialsChallenge.lean` states them with Mathlib only. See [`comparator/README.md`](comparator/README.md) and the log `comparator/last_run.log`.
+- [comparator](https://github.com/leanprover/comparator) checks the 52 main theorems. `MZPolynomialsChallenge.lean` states them with Mathlib only. See [`comparator/README.md`](comparator/README.md) and the log `comparator/last_run.log`.
 - `lake build` gives no warning (Mathlib standard linter set) and `#lint` finds nothing. See [`blueprint/QUALITY_PASS.md`](blueprint/QUALITY_PASS.md).
 - The axioms of all the theorems are `propext`, `Classical.choice` and `Quot.sound`.
-- `MZPolynomials/` has @NFILES@ files and about @NLINES@ lines.
+- `MZPolynomials/` has 17 files and about 7700 lines.
 
 ## Building
 

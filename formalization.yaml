@@ -1,0 +1,427 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+# formalization.yaml (v0.4): repo-root metadata for this formalization project.
+
+version: "v0.4"
+
+project:
+  name: "Marcinkiewicz–Zygmund inequalities for polynomials in Bergman and Hardy spaces (Gröchenig, Ortega-Cerdà 2021)"
+  description: >-
+    A Lean 4 / Mathlib / Tau Ceti formalization of K. Gröchenig, J. Ortega-Cerdà, "Marcinkiewicz–Zygmund inequalities
+    for polynomials in Bergman and Hardy spaces", J. Geom. Anal. 31 (2021), 7595–7619 (MR4289270).
+
+    Proved here: sampling sets for the Bergman space of the disc give Marcinkiewicz–Zygmund families for the
+    polynomials, and weak limits of these families are sampling sets (Theorem 1.1); Marcinkiewicz–Zygmund
+    families in the circle give families in the Hardy space (Theorems 1.2 and 3.2); the geometric description of the
+    upper inequality and of the Carleson sequences for polynomials (Theorems 2.9 and 2.10). The results that the paper
+    quotes and uses are proved too: the geometric description of the Bessel inequality, the separated sampling
+    subset of Seip, and the fact that the Hardy space has no sampling sets. There is no literature hypothesis.
+
+    Not proved here: the A^p version, the density theorem of Seip and the theorem of Thomas on PT-sampling sets, which the
+    paper only recalls (README.md).
+
+    Techniques. As in the paper: estimates of the reproducing kernels, submean value property, weak limits,
+    reflection of the zeros of a polynomial (minimum phase), perturbation of the last example.
+
+    The formalization was directed by one of the authors of the paper. NOTEBOOK.md records the corrections,
+    clarifications and simplifications; a corrected version of the paper is fixed/mz_bergman_hardy_fixed.pdf.
+  authors:
+    - "Claude Opus 5.6 and Claude Sonnet 5.6 (Anthropic), multi-agent run in Claude Code"
+    - "Joaquim Ortega-Cerdà (direction)"
+  responsible_maintainers:
+    - "Joaquim Ortega-Cerdà"
+  license: "Apache-2.0"
+
+repository:
+  role: "substantive-development"
+
+sources:
+  - title: "Marcinkiewicz–Zygmund inequalities for polynomials in Bergman and Hardy spaces"
+    authors: ["Karlheinz Gröchenig", "Joaquim Ortega-Cerdà"]
+    id: "J. Geom. Anal. 31 (2021), 7595–7619; doi:10.1007/s12220-020-00599-5; arXiv:2005.14176; MR4289270"
+    type: "article"
+    location: "all the results of the paper"
+    relationship: "formalizes"
+    note: >-
+      The printed version is authoritative, except for the errors recorded in NOTEBOOK.md.
+    author_endorsement: "participated"
+
+related_formalizations:
+  - id: "https://github.com/TauCetiProject/TauCeti"
+    relationship: "builds-on"
+    note: "Lake dependency (commit b1f62893)."
+
+classification:
+  arxiv: ["math.CV", "math.CA", "math.FA"]
+  msc2020: ["30E05", "30H20", "41A10", "42B30"]
+
+status:
+  scope: >-
+    Proved: all the results of the paper, and the quoted results that it uses. About 7700 lines in
+    MZPolynomials/ (17 files). No sorry, axiom or native_decide; no linter warning with the Mathlib standard
+    set; 52 main theorems checked by lake comparator.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+  main_results:
+    - declaration: "MZPolynomials.bergmanSq_of_hasSum"
+      file: "MZPolynomials/BergmanNorm.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.corollary2_1"
+      file: "MZPolynomials/BergmanNorm.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.corollary2_1_const"
+      file: "MZPolynomials/BergmanNorm.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.corollary2_1_small"
+      file: "MZPolynomials/BergmanNorm.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.lemma2_2_i"
+      file: "MZPolynomials/BergmanKernels.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.lemma2_2_ii"
+      file: "MZPolynomials/BergmanKernels.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.lemma2_3_i"
+      file: "MZPolynomials/BergmanKernels.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.lemma2_3_i_three"
+      file: "MZPolynomials/BergmanKernels.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.lemma2_3_i_upper_printed_false"
+      file: "MZPolynomials/BergmanKernels.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.lemma2_3_ii"
+      file: "MZPolynomials/BergmanKernels.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.proposition2_4"
+      file: "MZPolynomials/Separation.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.lemma2_5"
+      file: "MZPolynomials/SamplingSubset.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.lemma2_6"
+      file: "MZPolynomials/Separation.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.lemma2_6_union"
+      file: "MZPolynomials/Separation.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.proposition2_7_i"
+      file: "MZPolynomials/UpperMZ.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.proposition2_7_ii"
+      file: "MZPolynomials/UpperMZ.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.proposition2_7_ii_partition"
+      file: "MZPolynomials/UpperMZ.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.proposition2_7_iii"
+      file: "MZPolynomials/UpperMZ.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.corollary2_8"
+      file: "MZPolynomials/UpperMZ.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.theorem2_9"
+      file: "MZPolynomials/UpperMZ.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.theorem2_10"
+      file: "MZPolynomials/CarlesonSequences.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.upperMZAt_iff_carleson"
+      file: "MZPolynomials/CarlesonSequences.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.isCarlesonSeq_iff_bergmanDisc"
+      file: "MZPolynomials/BergmanMetric.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.upperMZ_iff_bergmanDisc"
+      file: "MZPolynomials/BergmanMetric.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.theorem2_11"
+      file: "MZPolynomials/SamplingToMZ.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.weaklyConverges_iff_dist"
+      file: "MZPolynomials/WeakLimits.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.weaklyConverges_iff_pseudoDist"
+      file: "MZPolynomials/WeakLimits.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.WeaklyConverges.le_liminf"
+      file: "MZPolynomials/WeakLimits.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.WeaklyConverges.limsup_le"
+      file: "MZPolynomials/WeakLimits.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.WeaklyConverges.tendsto_sampleSum"
+      file: "MZPolynomials/WeakLimits.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.tendsto_sampleSum_printed_false"
+      file: "MZPolynomials/WeakLimits.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.eq25_printed_false"
+      file: "MZPolynomials/WeakLimits.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.theorem2_12"
+      file: "MZPolynomials/MZToSampling.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.theorem1_1"
+      file: "MZPolynomials/MZToSampling.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.hardySq_of_hasSum"
+      file: "MZPolynomials/HardyKernels.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.lemma3_1"
+      file: "MZPolynomials/HardyKernels.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.lemma3_1_sum"
+      file: "MZPolynomials/HardyKernels.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.lemma3_3"
+      file: "MZPolynomials/Reflection.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.theorem3_2"
+      file: "MZPolynomials/TorusToHardy.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.theorem1_2"
+      file: "MZPolynomials/TorusToHardy.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.not_isSamplingHardy"
+      file: "MZPolynomials/NoHardySampling.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.example_i"
+      file: "MZPolynomials/Example.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.example_ii"
+      file: "MZPolynomials/Example.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.example_iii"
+      file: "MZPolynomials/Example.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.example_iii_iff"
+      file: "MZPolynomials/Example.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.example_iii_printed_false"
+      file: "MZPolynomials/Example.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.example_weaklyConverges"
+      file: "MZPolynomials/Example.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.not_isPTSampling_singleton"
+      file: "MZPolynomials/Example.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.bergmanKernel_reproducing"
+      file: "MZPolynomials/BergmanKernels.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.bergmanKernelN_reproducing"
+      file: "MZPolynomials/BergmanKernels.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.hardyKernelN_reproducing"
+      file: "MZPolynomials/HardyKernels.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "MZPolynomials.circleAverage_mul_conj_hardyKernel"
+      file: "MZPolynomials/HardyKernels.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["claude-opus-5-6"]
+      framework: "Claude Code"
+      tool_setup: >-
+        One coordinator session: design, definitions, statements, proof documents, merging, the corrected paper.
+        Independent referee agents reviewed definitions, statements and proof documents. Each agent
+        worked in its own git worktree with a memory-capped build wrapper; a script checked at every merge that no
+        reviewed statement changed.
+      cost:
+        wall_time: "about 3.5 hours on 24 December 2026, 2 of them waiting for a usage limit"
+        spend_usd: "subscription-based usage"
+        hardware: "API-only; Lean builds on one Linux workstation"
+      prompting_notes: >-
+        Guides for implementers and reviewers (blueprint/GUIDE_*.md); statements frozen after review.
+    - method: "agent"
+      models: ["claude-sonnet-5-6"]
+      framework: "Claude Code"
+      tool_setup: "Implementers: proofs of the reviewed scaffold from the proof documents; quality pass."
+      cost:
+        wall_time: "included above"
+        spend_usd: "subscription-based usage"
+        hardware: "API-only"
+  spend_usd: "subscription-based usage"
+
+fidelity:
+  divergences: >-
+    Lemma 2.3 (i), formula (25) and part (iii) of the last example are not true as printed; corrected versions are
+    proved, and the printed ones are disproved. The norm of the Hardy space is defined with the means over circles, not
+    with boundary values. The proofs of Theorems 2.9 and 2.11 have small gaps, repaired with the methods of the
+    paper. In Theorem 2.12 the upper inequality comes from the geometric description, as the paper suggests.
+    NOTEBOOK.md has the details.
+
+review:
+  status: "agent-reviewed"
+  reviewers:
+    - "Independent Claude Opus 5.6 referee agents (reviews/)"
+  notes: >-
+    The definitions, the statements and the proof documents were reviewed. The main statements are checked by lake
+    comparator against the self-contained MZPolynomialsChallenge.lean.
+
+alignment:
+  namespace: "MZPolynomials"
+  note: "Definitions: MZPolynomials/Defs.lean. Correspondence with the paper: README.md."
+
+acknowledgements: >-
+  Mathlib; Tau Ceti (TauCetiProject); leanprover/comparator; the formalization.yaml schema of the
+  mathlib-initiative.

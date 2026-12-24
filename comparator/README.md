@@ -5,7 +5,7 @@
 
 | File | Role |
 |---|---|
-| `../MZPolynomialsChallenge.lean` | **The self-contained file with the main results**: imports only `Mathlib`, contains the definitions (copied from the project) and the @NTHM@ statements with `sorry`. Generated. |
+| `../MZPolynomialsChallenge.lean` | **The self-contained file with the main results**: imports only `Mathlib`, contains the definitions (copied from the project) and the 52 statements with `sorry`. Generated. |
 | `../MZPolynomialsSolution.lean` | Imports the project. |
 | `challenge.json` | Input of the generator. |
 | `config.json`, `last_run.log` | Configuration (generated) and log of the last run. |
@@ -17,7 +17,7 @@ scripts/check_constants.sh
 scripts/run_comparator.sh
 ```
 
-The third command is a quick comparison of the constants of the two files. The last one runs all the theorems together (about @T@ minutes; memory cap 12 GB). `scripts/KernelProfile.lean` finds the proofs that are expensive for the kernel.
+The third command is a quick comparison of the constants of the two files. The last one runs all the theorems together (about 4.5 minutes; memory cap 12 GB). `scripts/KernelProfile.lean` finds the proofs that are expensive for the kernel.
 `lake comparator` needs `bubblewrap`; the wrapper `scripts/bwrap-pkgs` is only needed when `.lake/packages` has symbolic links to directories outside the project.
 
 **What is not in the list.** The lemmas of the proofs: estimates of the kernels, partitions in separated sets, the natural scale `max(1/n, 1-|z|)`, minimum phase polynomials, finite Blaschke products. They are checked by Lean with the rest of the project.
