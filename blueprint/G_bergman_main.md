@@ -27,10 +27,13 @@ So `(A/2)‖p‖² ≤ c₃^{-1}C∑_L|p|²/k`, (27), with a constant that does 
 **Theorem 1.1** is 2.11 and 2.12 with `φ=id`.
 
 ## Implementation notes
-The proofs follow the text above. Small technical differences:
-* `weaklyConverges_iff_dist` is proved directly from the Hausdorff distance, not through 1.
+The proofs follow the text above. Differences:
+* `weaklyConverges_iff_dist` is proved directly from the Hausdorff distance, not through 1; the two
+  proofs share `tendsto_hausdorffDist_zero`.
 * In 2.12, `C` is the sum of the constants of Proposition 2.7 (ii) (count and partition) plus one;
-  the partition is completed with empty sets. In the radius `r`, `γ' = min γ₁ 1`, so that `r ≥ 0`.
-* The limit `j → ∞` uses `limsup (u + w) ≤ limsup u + limsup w`.
-* New public lemmas in `WeakLimits`: `finite_inter_closedBall_of_encard_le` and
-  `continuousOn_enorm_sq_div_bergmanKernel`.
+  the partition is completed with empty sets (`exists_eventually_card_le_and_partition`). In the
+  radius `r`, `γ' = min γ₁ 1`, so that `r ≥ 0`.
+* The sum `I_n` is `limsup_sampleSum_disc_le`; the limit `j → ∞` uses
+  `limsup (u + w) ≤ limsup u + limsup w`.
+* Public lemmas of `WeakLimits` not named above: `WeaklyConverges.encard_inter_ball_le`,
+  `finite_inter_closedBall_of_encard_le` and `continuousOn_enorm_sq_div_bergmanKernel`.

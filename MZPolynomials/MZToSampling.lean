@@ -12,7 +12,12 @@ public import MZPolynomials.WeakLimits
 /-!
 # From Marcinkiewicz–Zygmund inequalities to sampling
 
-Section 2.5 of the paper, second part: Theorem 2.12, and Theorem 1.1.
+Section 2.5 of the paper, second part: Theorem 2.12, and Theorem 1.1. By Proposition 2.7 the sets
+`Λₙ` have boundedly many points in the discs of the bulk, so the weak limit is a finite union of
+separated sets, which gives the upper sampling inequality. For the lower one the inequality of the
+family for a polynomial is split into the points in a disc `B̄(0, r)`, which pass to the weak limit,
+the points of the bulk outside it, controlled by Lemma 2.6, and the points near the circle, whose
+sum tends to `0`; the polynomials are dense in `A²(𝔻)`.
 -/
 
 public section
@@ -30,6 +35,14 @@ private lemma le_mul_of_eventually_le {X k v : ℝ≥0∞} (hk : k ≠ ∞) {u w
   refine (ENNReal.limsup_add_le _ _).trans ?_
   rw [hw.limsup_eq, add_zero, ENNReal.limsup_const_mul_of_ne_top hk]
   exact mul_le_mul_right hu _
+
+/-- A number smaller than `1` is smaller than `1 - 3 / φ j` for `j` large. -/
+private lemma eventually_lt_one_sub_three_div {φ : ℕ → ℕ} (hφ : StrictMono φ) {x : ℝ}
+    (hx : x < 1) : ∀ᶠ j in atTop, x < 1 - 3 / (φ j : ℝ) := by
+  have h3 : Tendsto (fun j ↦ 3 / (φ j : ℝ)) atTop (𝓝 0) :=
+    (tendsto_natCast_atTop_atTop.comp hφ.tendsto_atTop).const_div_atTop 3
+  filter_upwards [h3.eventually_lt_const (sub_pos.2 hx)] with j hj
+  linarith
 
 /-- The radius `r` of the proof of (27): the mass of `p` outside the disc of radius
 `r - δ (1 - r)`, with `δ = 1/5`, is small. -/
@@ -133,9 +146,7 @@ private lemma le_sampleSum_disc_add {Λ : Set ℂ} (hΛ : Λ ⊆ ball 0 1) {n C 
     rw [← hU] at h26
     have hconst : ENNReal.ofReal (4 * C / (Real.pi * (1 / 5) ^ 2)) =
         ENNReal.ofReal (4 * C / (1 / 5) ^ 2) * (ENNReal.ofReal Real.pi)⁻¹ := by
-      rw [← ENNReal.ofReal_inv_of_pos Real.pi_pos, ← ENNReal.ofReal_mul (by positivity)]
-      congr 1
-      field_simp
+      rw [← div_eq_mul_inv, ← ENNReal.ofReal_div_of_pos Real.pi_pos, div_div, mul_comm Real.pi]
     rw [hconst, mul_assoc] at h26
     refine (mul_le_mul_right (h26.trans (mul_le_mul_right hfar _)) _).trans_eq ?_
     rw [← mul_assoc, ← mul_assoc, ← ENNReal.ofReal_mul (by positivity),
@@ -154,6 +165,23 @@ private lemma le_sampleSum_disc_add {Λ : Set ℂ} (hΛ : Λ ⊆ ball 0 1) {n C 
   rw [← add_mul, ← ENNReal.ofReal_add (by positivity) (by positivity), add_halves,
     add_right_comm]
   exact htot
+
+/-- The upper limit of the sums over the points of `Λ_{φ j}` in a disc `B̄(0, r)`, `r < 1`. -/
+private lemma limsup_sampleSum_disc_le {Λ : ℕ → Set ℂ} {φ : ℕ → ℕ} (hφ : StrictMono φ) {L : Set ℂ}
+    (hw : WeaklyConverges (fun j ↦ Λ (φ j)) L) {C : ℕ}
+    (hC : ∀ᶠ n in atTop, ∀ z ∈ bulk 3 n, (Λ n ∩ ball z ((1 - ‖z‖) / 2)).encard ≤ C)
+    (hLfin : ∀ r < 1, (L ∩ closedBall 0 r).Finite) {r : ℝ} (hr : r < 1) {f : ℂ → ℂ}
+    (hf : ContinuousOn f (ball 0 1)) :
+    limsup (fun j ↦ sampleSum bergmanKernel (Λ (φ j) ∩ closedBall 0 r) f) atTop ≤
+      C * sampleSum bergmanKernel (L ∩ closedBall 0 r) f := by
+  have hSball : closedBall (0 : ℂ) r ⊆ ball 0 1 := closedBall_subset_ball hr
+  refine hw.limsup_le hLfin (isCompact_closedBall 0 r) hSball (K := C) (fun b hb ↦ ?_)
+    ((continuousOn_enorm_sq_div_bergmanKernel hf).mono hSball)
+  have hb1 : ‖b‖ < 1 := mem_ball_zero_iff.1 (hSball hb.2)
+  refine ⟨(1 - ‖b‖) / 2, by linarith, ?_⟩
+  filter_upwards [eventually_lt_one_sub_three_div hφ hb1, hφ.tendsto_atTop.eventually hC]
+    with j hj hjC
+  exact hjC b hj
 
 /-- The inequality (27) for one polynomial: the weak limit of the families satisfies the lower
 sampling inequality for the polynomials, with a constant that does not depend on the polynomial. -/
@@ -174,23 +202,14 @@ private lemma exists_bergmanSq_le_sampleSum_eval {Λ : ℕ → Set ℂ} (h : IsM
   have hf : MemBergman f := memBergman_eval p
   obtain ⟨r, -, hr1, hfar⟩ :=
     exists_radius_far_le p (ε := A * c₃ * (1 / 5) ^ 2 / (8 * C)) (by positivity)
-  have hF := continuousOn_enorm_sq_div_bergmanKernel hf.differentiableOn.continuousOn
-  have hSball : closedBall (0 : ℂ) r ⊆ ball 0 1 := closedBall_subset_ball hr1
-  have h3 : Tendsto (fun j ↦ 3 / (φ j : ℝ)) atTop (𝓝 0) :=
-    (tendsto_natCast_atTop_atTop.comp hφ.tendsto_atTop).const_div_atTop 3
   -- the points in the disc of radius `r`
-  have hup := hw.limsup_le hLfin (isCompact_closedBall 0 r) hSball (K := C) (fun b hb ↦ by
-    have hb1 : ‖b‖ < 1 := mem_ball_zero_iff.1 (hSball hb.2)
-    refine ⟨(1 - ‖b‖) / 2, by linarith, ?_⟩
-    filter_upwards [h3.eventually_lt_const (sub_pos.2 hb1), hφ.tendsto_atTop.eventually hC]
-      with j hj hjC
-    exact hjC b (show ‖b‖ < 1 - 3 / (φ j : ℝ) by linarith)) (hF.mono hSball)
+  have hup := limsup_sampleSum_disc_le hφ hw hC hLfin hr1 hf.differentiableOn.continuousOn
   -- the points near the boundary
   obtain ⟨D, hD⟩ := exists_sampleSum_annulus_le p B
   have hev : ∀ᶠ j in atTop, ENNReal.ofReal (A / 2) * bergmanSq f ≤
       ENNReal.ofReal c₃⁻¹ * sampleSum bergmanKernel (Λ (φ j) ∩ closedBall 0 r) f +
         ENNReal.ofReal (D / φ j) := by
-    filter_upwards [h3.eventually_lt_const (sub_pos.2 hr1),
+    filter_upwards [eventually_lt_one_sub_three_div hφ hr1,
       hφ.tendsto_atTop.eventually_ge_atTop (max (max p.natDegree n₀) 4),
       hφ.tendsto_atTop.eventually hpart] with j hj hjn hjp
     obtain ⟨n, hn⟩ : ∃ n, n = φ j := ⟨_, rfl⟩
@@ -199,7 +218,7 @@ private lemma exists_bergmanSq_le_sampleSum_eval {Λ : ℕ → Set ℂ} (h : IsM
       simpa only [max_le_iff] using hjn
     have hn1 : 1 ≤ n := by omega
     obtain ⟨Λs, hsep, hU⟩ := hjp
-    exact le_sampleSum_disc_add (hΛ1 n) hC0 hsep hU (by linarith) hA hc₃
+    exact le_sampleSum_disc_add (hΛ1 n) hC0 hsep hU hj hA hc₃
       (fun z hz ↦ hc₃def ▸ (lemma2_2_i three_pos hn1 hz).1) hf hfar
       (hD n hn4 (Λ n) (hΛ1 n) fun q hq ↦ ((hmz n hnn₀).2 q hq).2) ((hmz n hnn₀).2 p hpn).1
   -- the limit
@@ -275,16 +294,14 @@ private lemma bergmanSq_le_of_forall_eval {L : Set ℂ} {A₁ BL : ℝ} (hA₁ :
           ENNReal.ofReal_ofNat]
         ring
 
-/-- **Theorem 2.12**: if `(Λₙ)` is a Marcinkiewicz–Zygmund family for `𝒫ₙ` in `A²(𝔻)`, a weak limit
-of a subsequence of `(Λₙ)` is a sampling set for `A²(𝔻)`. -/
-theorem theorem2_12 {Λ : ℕ → Set ℂ} (h : IsMZBergman Λ) {φ : ℕ → ℕ} (hφ : StrictMono φ) {L : Set ℂ}
-    (hL : L ⊆ ball 0 1) (hw : WeaklyConverges (fun j ↦ Λ (φ j)) L) : IsSamplingBergman L := by
-  have hmz := h
-  obtain ⟨hΛ1, A, B, -, -, n₀, hmz⟩ := hmz
-  have hup : ∀ᶠ n in atTop, 1 ≤ n ∧ UpperMZAt B n (Λ n) :=
-    (eventually_ge_atTop 1).and <|
-      (eventually_ge_atTop n₀).mono fun n hn p hp ↦ ((hmz n hn).2 p hp).2
-  -- a bound for the number of points of `Λₙ` that is valid for all `n` large
+/-- A constant `C` that bounds, for all `n` large, the number of points of `Λₙ` in the discs of
+the bulk `B_{1 - 3/n}` and the number of `1/5`-separated sets that cover the bulk. -/
+private lemma exists_eventually_card_le_and_partition {Λ : ℕ → Set ℂ} (hΛ1 : ∀ n, Λ n ⊆ ball 0 1)
+    {B : ℝ} (hup : ∀ᶠ n in atTop, 1 ≤ n ∧ UpperMZAt B n (Λ n)) :
+    ∃ C : ℕ, 0 < C ∧
+      (∀ᶠ n in atTop, ∀ z ∈ bulk 3 n, (Λ n ∩ ball z ((1 - ‖z‖) / 2)).encard ≤ C) ∧
+      ∀ᶠ n in atTop, ∃ Λs : Fin C → Set ℂ,
+        (∀ i, IsDeltaSeparated (1 / 5) (Λs i)) ∧ Λ n ∩ bulk 3 n = ⋃ i, Λs i := by
   obtain ⟨C₀, hC₀⟩ := proposition2_7_ii B
   obtain ⟨C₂, hC₂⟩ := proposition2_7_ii_partition B
   obtain ⟨C, hCdef⟩ : ∃ C, C = C₀ + C₂ + 1 := ⟨_, rfl⟩
@@ -308,6 +325,18 @@ theorem theorem2_12 {Λ : ℕ → Set ℂ} (h : IsMZBergman Λ) {φ : ℕ → �
       · split_ifs
         · exact subset_iUnion Λs _
         · exact empty_subset _
+  exact ⟨C, by omega, hC, hpart⟩
+
+/-- **Theorem 2.12**: if `(Λₙ)` is a Marcinkiewicz–Zygmund family for `𝒫ₙ` in `A²(𝔻)`, a weak limit
+of a subsequence of `(Λₙ)` is a sampling set for `A²(𝔻)`. -/
+theorem theorem2_12 {Λ : ℕ → Set ℂ} (h : IsMZBergman Λ) {φ : ℕ → ℕ} (hφ : StrictMono φ) {L : Set ℂ}
+    (hL : L ⊆ ball 0 1) (hw : WeaklyConverges (fun j ↦ Λ (φ j)) L) : IsSamplingBergman L := by
+  have hmz := h
+  obtain ⟨hΛ1, A, B, -, -, n₀, hmz⟩ := hmz
+  have hup : ∀ᶠ n in atTop, 1 ≤ n ∧ UpperMZAt B n (Λ n) :=
+    (eventually_ge_atTop 1).and <|
+      (eventually_ge_atTop n₀).mono fun n hn p hp ↦ ((hmz n hn).2 p hp).2
+  obtain ⟨C, hC0, hC, hpart⟩ := exists_eventually_card_le_and_partition hΛ1 hup
   -- Step 1: the weak limit is a finite union of separated sets
   have hLC : ∀ w ∈ ball (0 : ℂ) 1, (L ∩ ball w ((1 - ‖w‖) / 2)).encard ≤ C := by
     intro w hw1
@@ -315,16 +344,13 @@ theorem theorem2_12 {Λ : ℕ → Set ℂ} (h : IsMZBergman Λ) {φ : ℕ → �
     refine hw.encard_inter_ball_le (ball_subset_ball' ?_) (Eventually.frequently ?_)
     · rw [dist_zero_right]
       linarith
-    have h3 : Tendsto (fun j ↦ 3 / (φ j : ℝ)) atTop (𝓝 0) :=
-      (tendsto_natCast_atTop_atTop.comp hφ.tendsto_atTop).const_div_atTop 3
-    filter_upwards [h3.eventually_lt_const (sub_pos.2 hw1), hφ.tendsto_atTop.eventually hC]
+    filter_upwards [eventually_lt_one_sub_three_div hφ hw1, hφ.tendsto_atTop.eventually hC]
       with j hj hjC
-    exact hjC w (show ‖w‖ < 1 - 3 / (φ j : ℝ) by linarith)
+    exact hjC w hj
   obtain ⟨Λs, hsep, hU, -⟩ := exists_separated_partition hL fun w hw1 ↦ hLC w (hL hw1)
   have hLfin : ∀ r < 1, (L ∩ closedBall 0 r).Finite := fun r hr ↦
     finite_inter_closedBall_of_encard_le (K := C) (fun b hb ↦
       ⟨(1 - ‖b‖) / 2, by linarith [mem_ball_zero_iff.1 hb], hLC b hb⟩) hr
-  have hC0 : 0 < C := by omega
   obtain ⟨BL, hBLdef⟩ : ∃ BL : ℝ, BL = 4 * C / (1 / 5) ^ 2 := ⟨_, rfl⟩
   have hBL0 : 0 < BL := by rw [hBLdef]; positivity
   have hBL : ∀ g : ℂ → ℂ, DifferentiableOn ℂ g (ball 0 1) →

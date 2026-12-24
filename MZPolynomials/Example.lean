@@ -5,8 +5,7 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import AnalysisToolkit.CirclePolynomials.Basic
-public import MZPolynomials.HardyKernels
+public import MZPolynomials.Reflection
 public import MZPolynomials.WeakLimits
 
 /-!
@@ -14,7 +13,13 @@ public import MZPolynomials.WeakLimits
 
 The family (43) and the last remarks of the paper, except the one on the weak limit in `ℂ`.
 Statement (iii) of the example is not true for all the choices of `αₙ` allowed in the paper; it is
-true if and only if `αₙ` stays away from `1`.
+true if and only if `αₙ` stays away from `1` (see E-10 in `NOTEBOOK.md`).
+
+The mean of `|p|²` over the `n` points `(1 - γ/n) e^{2πik/n}` is computed with Parseval's identity
+for `ℤ / n`: it is at most `2 ‖p‖²`, and it controls the norm of the polynomials of degree less than
+`n`. The leading term of a polynomial of degree `n`, which vanishes on these points, is controlled
+by the value at the remaining point `αₙ e^{2πi/n²}`. Parts (i) and (ii) and the necessity of the
+condition use the polynomials `zⁿ - c`.
 -/
 
 public section
@@ -92,25 +97,33 @@ private noncomputable def normSqH (p : ℂ[X]) : ℝ :=
 
 private lemma normSqH_eq_sum {p : ℂ[X]} {m : ℕ} (hp : p.natDegree < m) :
     normSqH p = ∑ k ∈ Finset.range m, ‖p.coeff k‖ ^ 2 := by
-  rw [normSqH, circleAverage_norm_eval_sq]
-  simp only [one_pow, mul_one]
-  refine Finset.sum_subset (Finset.range_subset_range.2 hp) fun k _ hk ↦ ?_
-  rw [coeff_eq_zero_of_natDegree_lt (by simpa [Nat.lt_succ_iff] using hk)]
-  simp
+  obtain ⟨n, rfl⟩ := Nat.exists_eq_add_one.2 (Nat.zero_lt_of_lt hp)
+  exact circleAverage_norm_eval_sq_of_natDegree_le (Nat.lt_succ_iff.1 hp)
 
-private lemma normSqH_nonneg (p : ℂ[X]) : 0 ≤ normSqH p := by
-  rw [normSqH_eq_sum (Nat.lt_succ_self _)]
-  positivity
-
-private lemma natDegree_X_pow_sub_C_le (n : ℕ) (c : ℂ) : (X ^ n - C c : ℂ[X]).natDegree ≤ n :=
-  (natDegree_X_pow_sub_C c).le
+private lemma normSqH_nonneg (p : ℂ[X]) : 0 ≤ normSqH p :=
+  Real.circleAverage_nonneg_of_nonneg fun _ _ ↦ sq_nonneg _
 
 private lemma one_le_normSqH_X_pow_sub_C {n : ℕ} (hn : 0 < n) (c : ℂ) :
     1 ≤ normSqH (X ^ n - C c) := by
-  rw [normSqH_eq_sum (Nat.lt_succ_of_le (natDegree_X_pow_sub_C_le n c))]
+  rw [normSqH_eq_sum (Nat.lt_succ_of_le (natDegree_X_pow_sub_C (R := ℂ) (n := n) c).le)]
   refine le_trans ?_ (Finset.single_le_sum (fun _ _ ↦ by positivity)
     (Finset.self_mem_range_succ n))
   simp [coeff_C, hn.ne']
+
+/-- The decomposition `p(z) = z q(z) + p(0)`, with `q = p.divX`. -/
+private lemma eval_eq_mul_eval_divX_add (p : ℂ[X]) (z : ℂ) :
+    p.eval z = z * p.divX.eval z + p.coeff 0 := by
+  conv_lhs => rw [← X_mul_divX_add p]
+  rw [eval_add, eval_mul, eval_X, eval_C]
+
+/-- Pythagoras for the decomposition `p(z) = z q(z) + p(0)`. -/
+private lemma normSqH_eq_add_divX {p : ℂ[X]} {n : ℕ} (hp : p.natDegree ≤ n) :
+    normSqH p = ‖p.coeff 0‖ ^ 2 + normSqH p.divX := by
+  have hq : p.divX.natDegree ≤ n := by
+    rw [natDegree_divX_eq_natDegree_tsub_one]; lia
+  rw [normSqH_eq_sum (m := n + 1 + 1) (by lia), normSqH_eq_sum (Nat.lt_succ_of_le hq),
+    Finset.sum_range_succ', add_comm]
+  simp only [coeff_divX]
 
 /-- The kernel of `𝒫ₙ` on the diagonal is at most the one of `H²`. -/
 private lemma norm_hardyKernelN_self_le (n : ℕ) {z : ℂ} (hz : ‖z‖ < 1) :
@@ -122,7 +135,7 @@ private lemma norm_hardyKernelN_self_le (n : ℕ) {z : ℂ} (hz : ‖z‖ < 1) :
   exact (summable_geometric_of_lt_one (by positivity) h1).sum_le_tsum _ fun _ _ ↦ by positivity
 
 /-- The norm of a polynomial of degree less than `n`, by sampling at the `n`-th roots of unity. -/
-theorem sum_roots_of_unity {n : ℕ} {p : ℂ[X]} (hp : p.degree < n) :
+theorem inv_mul_sum_norm_eval_sq_roots_of_unity {n : ℕ} {p : ℂ[X]} (hp : p.degree < n) :
     (1 / n : ℝ) * ∑ k : Fin n, ‖p.eval (Complex.exp (2 * Real.pi * Complex.I * k / n))‖ ^ 2 =
       Real.circleAverage (fun z ↦ ‖p.eval z‖ ^ 2) 0 1 := by
   rcases Nat.eq_zero_or_pos n with rfl | hn
@@ -157,21 +170,20 @@ private noncomputable def extraPt (α : ℕ → ℝ) (n : ℕ) : ℂ :=
 private lemma exampleSet_eq (γ : ℝ) (α : ℕ → ℝ) (n : ℕ) :
     exampleSet γ α n = (range fun k : Fin n ↦ circlePt γ n k) ∪ {extraPt α n} := rfl
 
-private lemma norm_exp_two_pi_I_div_sq (n : ℕ) :
-    ‖Complex.exp (2 * Real.pi * Complex.I / n ^ 2)‖ = 1 := by
-  have h : (2 * Real.pi * Complex.I / n ^ 2 : ℂ) = ((2 * Real.pi / n ^ 2 : ℝ) : ℂ) * Complex.I := by
-    push_cast; ring
-  rw [h, Complex.norm_exp_ofReal_mul_I]
-
-private lemma norm_extraPt (α : ℕ → ℝ) (n : ℕ) : ‖extraPt α n‖ = |α n| := by
-  rw [extraPt, norm_mul, norm_exp_two_pi_I_div_sq, mul_one, Complex.norm_real, Real.norm_eq_abs]
-
 private lemma norm_exp_root (n k : ℕ) :
     ‖Complex.exp (2 * Real.pi * Complex.I * k / n)‖ = 1 := by
   have h : (2 * Real.pi * Complex.I * k / n : ℂ) =
       ((2 * Real.pi * k / n : ℝ) : ℂ) * Complex.I := by
     push_cast; ring
   rw [h, Complex.norm_exp_ofReal_mul_I]
+
+private lemma norm_exp_two_pi_I_div_sq (n : ℕ) :
+    ‖Complex.exp (2 * Real.pi * Complex.I / n ^ 2)‖ = 1 := by
+  have h := norm_exp_root (n ^ 2) 1
+  rwa [Nat.cast_one, mul_one, Nat.cast_pow] at h
+
+private lemma norm_extraPt (α : ℕ → ℝ) (n : ℕ) : ‖extraPt α n‖ = |α n| := by
+  rw [extraPt, norm_mul, norm_exp_two_pi_I_div_sq, mul_one, Complex.norm_real, Real.norm_eq_abs]
 
 private lemma norm_circlePt (γ : ℝ) (n k : ℕ) : ‖circlePt γ n k‖ = |1 - γ / n| := by
   rw [circlePt, norm_mul, norm_exp_root, mul_one, Complex.norm_real, Real.norm_eq_abs]
@@ -187,6 +199,15 @@ private lemma eval_X_pow_sub_circlePt {γ : ℝ} {n : ℕ} (hn : n ≠ 0) (k : �
 
 private lemma eventually_natCast_gt (x : ℝ) : ∀ᶠ n : ℕ in atTop, x < n :=
   tendsto_natCast_atTop_atTop.eventually_gt_atTop x
+
+/-- The radius `1 - γ/n` of the points near the circle is in `[-1, 1]` if `2 γ < n`. -/
+private lemma abs_one_sub_div_le_one {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 * γ < n) :
+    |1 - γ / n| ≤ 1 := by
+  have hn0 : (0 : ℝ) < n := by linarith
+  have h1 : γ / n < 1 := by rw [div_lt_one hn0]; linarith
+  have h2 : 0 < γ / n := div_pos hγ hn0
+  rw [abs_le]
+  constructor <;> linarith
 
 /-- The mean of `|p|²` over the points of (43) near the unit circle. -/
 private noncomputable def circleMean (γ : ℝ) (n : ℕ) (p : ℂ[X]) : ℝ :=
@@ -241,7 +262,7 @@ private lemma normSqH_le_circleMean {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 
     intro m hm
     rw [hq, comp_C_mul_X_coeff, hr m hm, zero_mul]
   have h1 : circleMean γ n r = normSqH q := by
-    rw [normSqH, ← sum_roots_of_unity hqdeg, circleMean]
+    rw [normSqH, ← inv_mul_sum_norm_eval_sq_roots_of_unity hqdeg, circleMean]
     simp only [hqeval, circlePt, ← hsdef]
   have h2 := circleAverage_dilation_exp hγ hn (natDegree_le_of_degree_le hr.le)
   rw [← hsdef] at h2
@@ -254,17 +275,33 @@ private lemma normSqH_le_circleMean {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 
 private noncomputable def extraTerm (α : ℕ → ℝ) (n : ℕ) (p : ℂ[X]) : ℝ :=
   ‖p.eval (extraPt α n)‖ ^ 2 / ‖hardyKernelN n (extraPt α n) (extraPt α n)‖
 
-private lemma ofReal_norm_sq_div (x y : ℂ) (hy : 1 ≤ ‖y‖) :
-    ‖x‖ₑ ^ 2 / ‖y‖ₑ = ENNReal.ofReal (‖x‖ ^ 2 / ‖y‖) := by
-  rw [ENNReal.ofReal_div_of_pos (by linarith), ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm,
-    ofReal_norm]
-
 private lemma sampleSum_extraPt (α : ℕ → ℝ) (n : ℕ) (p : ℂ[X]) :
     sampleSum (hardyKernelN n) {extraPt α n} (fun z ↦ p.eval z) =
       ENNReal.ofReal (extraTerm α n p) := by
-  rw [sampleSum, tsum_singleton (extraPt α n)
-    fun a ↦ ‖p.eval a‖ₑ ^ 2 / ‖hardyKernelN n a a‖ₑ]
-  exact ofReal_norm_sq_div _ _ (one_le_norm_hardyKernelN_self _ _)
+  rw [← Finset.coe_singleton, sampleSum_coe_finset _ fun a _ ↦ hardyKernelN_self_ne_zero n a,
+    Finset.sum_singleton, extraTerm]
+
+/-- A bound for the kernel at the remaining point gives one for the value there. -/
+private lemma sq_norm_eval_extraPt_le {α : ℕ → ℝ} {n : ℕ} {d : ℝ}
+    (hd : ‖hardyKernelN n (extraPt α n) (extraPt α n)‖ ≤ d) (p : ℂ[X]) :
+    ‖p.eval (extraPt α n)‖ ^ 2 ≤ d * extraTerm α n p := by
+  have hK := norm_pos_iff.2 (hardyKernelN_self_ne_zero n (extraPt α n))
+  rw [extraTerm, ← mul_div_assoc, le_div_iff₀ hK, mul_comm d]
+  exact mul_le_mul_of_nonneg_left hd (sq_nonneg _)
+
+/-- The estimate `|p(w)|² ≤ kₙ(w, w) ‖p‖²` with bounds for the kernel and the norm. -/
+private lemma sq_norm_eval_le_mul {n : ℕ} {p : ℂ[X]} (hp : p.natDegree ≤ n) {w : ℂ} {d M : ℝ}
+    (hd : ‖hardyKernelN n w w‖ ≤ d) (hM : normSqH p ≤ M) : ‖p.eval w‖ ^ 2 ≤ d * M :=
+  (norm_eval_sq_le_hardy hp w).trans <|
+    mul_le_mul hd hM (normSqH_nonneg p) ((norm_nonneg _).trans hd)
+
+/-- The polynomial `zⁿ - (1 - γ/n)ⁿ` vanishes at the points near the circle. -/
+private lemma sampleSum_circlePt_X_pow_sub {γ : ℝ} {n : ℕ} (hn : n ≠ 0) :
+    sampleSum (hardyKernelN n) (range fun k : Fin n ↦ circlePt γ n k)
+      (fun z ↦ (X ^ n - C (((1 - γ / n : ℝ) : ℂ) ^ n)).eval z) = 0 := by
+  refine tsum_eq_zero_iff.2 fun ⟨_, k, hk⟩ ↦ ?_
+  simp only [← hk, eval_X_pow_sub_circlePt hn, eNorm_zero, ne_eq, OfNat.ofNat_ne_zero,
+    not_false_eq_true, zero_pow, ENNReal.zero_div]
 
 /-- The part of the sampling sum near the unit circle is comparable with `circleMean`. -/
 private lemma sampleSum_circlePt {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 * γ < n) (p : ℂ[X]) :
@@ -299,10 +336,11 @@ private lemma sampleSum_circlePt {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 * �
   · have h : n / K * circleMean γ n p = ∑ k : Fin n, ‖p.eval (circlePt γ n k)‖ ^ 2 / K := by
       rw [circleMean, ← Finset.sum_div]
       field_simp
-    rw [sampleSum, tsum_range (fun a ↦ ‖p.eval a‖ₑ ^ 2 / ‖hardyKernelN n a a‖ₑ) hinj,
-      tsum_fintype, h, ENNReal.ofReal_sum_of_nonneg fun _ _ ↦ by positivity]
-    refine Finset.sum_congr rfl fun k _ ↦ ?_
-    rw [ofReal_norm_sq_div _ _ (one_le_norm_hardyKernelN_self _ _), hKn]
+    have hcoe : (range fun k : Fin n ↦ circlePt γ n k) =
+        (Finset.univ.image fun k : Fin n ↦ circlePt γ n k : Finset ℂ) := by simp
+    rw [hcoe, sampleSum_coe_finset _ fun a _ ↦ hardyKernelN_self_ne_zero n a,
+      Finset.sum_image hinj.injOn, h]
+    simp only [hKn]
   · have : 0 ≤ circleMean γ n p := by unfold circleMean; positivity
     refine mul_le_mul_of_nonneg_right ?_ this
     rw [le_div_iff₀ hKpos]
@@ -350,13 +388,10 @@ private lemma isMZHardy_exampleSet {γ : ℝ} (hγ : 0 < γ) {α : ℕ → ℝ} 
   have hE0 : 0 ≤ extraTerm α n p := by unfold extraTerm; positivity
   have := normSqH_nonneg p
   have hE : extraTerm α n p ≤ normSqH p := by
-    have hK := one_le_norm_hardyKernelN_self n (extraPt α n)
-    rw [extraTerm, div_le_iff₀ (by linarith), mul_comm]
+    have hK := norm_pos_iff.2 (hardyKernelN_self_ne_zero n (extraPt α n))
+    rw [extraTerm, div_le_iff₀ hK, mul_comm]
     exact norm_eval_sq_le_hardy hp _
-  have hs : |1 - γ / n| ≤ 1 := by
-    have h1 : γ / n < 1 / 2 := by rw [div_lt_iff₀ hn0]; linarith
-    have h2 : 0 < γ / n := div_pos hγ hn0
-    rw [abs_le]; constructor <;> linarith
+  have hs : |1 - γ / n| ≤ 1 := abs_one_sub_div_le_one hγ hnγ
   have hSN := circleMean_le hnN hs hp
   have ht0 : 0 ≤ t := (mul_nonneg hm0.le hS0).trans htlo
   have hH : hardySq (fun z ↦ p.eval z) = ENNReal.ofReal (normSqH p) :=
@@ -407,8 +442,9 @@ private lemma degree_sub_leading_lt {p : ℂ[X]} {n : ℕ} (hn : n ≠ 0) (hp : 
 
 /-- The norm of `p = r + c (zⁿ - t)`, `|t| ≤ 1`. -/
 private lemma normSqH_le_of_leading {p : ℂ[X]} {n : ℕ} (hn : n ≠ 0) (hp : p.natDegree ≤ n)
-    {t : ℂ} (hr : (p - C (p.coeff n) * (X ^ n - C t)).natDegree ≤ n) (ht : ‖t‖ ≤ 1) :
+    {t : ℂ} (ht : ‖t‖ ≤ 1) :
     normSqH p ≤ 2 * normSqH (p - C (p.coeff n) * (X ^ n - C t)) + 3 * ‖p.coeff n‖ ^ 2 := by
+  have hr := natDegree_le_of_degree_le (degree_sub_leading_lt hn hp t).le
   set c := p.coeff n with hc
   set r := p - C c * (X ^ n - C t) with hrdef
   have hcoeff : ∀ m, r.coeff m = p.coeff m - c * ((if m = n then 1 else 0) -
@@ -442,6 +478,33 @@ private lemma normSqH_le_of_leading {p : ℂ[X]} {n : ℕ} (hn : n ≠ 0) (hp : 
   rw [Finset.sum_add_distrib, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.sum_ite_eq',
     ite_eq_left (Finset.self_mem_range_succ n), ite_eq_left (by simp)]
   ring
+
+/-- The leading coefficient of `p` is controlled by the values at `β` of `p` and of
+`r = p - c (zⁿ - (1 - γ/n)ⁿ)`, if `βⁿ` is small. -/
+private lemma norm_leading_le {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 * γ < n) {c u v β : ℂ}
+    (hβ : ‖β‖ ^ n ≤ Real.exp (-(2 * γ)) / 2)
+    (h : u = v + c * (β ^ n - ((1 - γ / n : ℝ) : ℂ) ^ n)) :
+    ‖c‖ ≤ 2 * Real.exp (2 * γ) * (‖u‖ + ‖v‖) := by
+  have hn0 : (0 : ℝ) < n := by linarith
+  set s : ℂ := ((1 - γ / n : ℝ) : ℂ) with hs
+  have h1 : Real.exp (-(2 * γ)) / 2 ≤ ‖β ^ n - s ^ n‖ := by
+    have h2 := exp_neg_two_mul_le_pow hγ.le hn.le
+    have h3 : ‖β ^ n‖ ≤ Real.exp (-(2 * γ)) / 2 := by rwa [norm_pow]
+    have h4 : ‖s ^ n‖ = (1 - γ / n) ^ n := by
+      rw [norm_pow, hs, Complex.norm_real, Real.norm_of_nonneg]
+      rw [sub_nonneg, div_le_one hn0]; linarith
+    have h5 := norm_sub_norm_le (s ^ n) (β ^ n)
+    rw [norm_sub_rev] at h5
+    linarith
+  have hcb : ‖c‖ * (Real.exp (-(2 * γ)) / 2) ≤ ‖u‖ + ‖v‖ := by
+    refine (mul_le_mul_of_nonneg_left h1 (norm_nonneg c)).trans ?_
+    rw [← norm_mul]
+    refine le_trans (le_of_eq ?_) (norm_sub_le _ _)
+    rw [h, add_sub_cancel_left]
+  have h2 := mul_le_mul_of_nonneg_left hcb (by positivity : (0 : ℝ) ≤ 2 * Real.exp (2 * γ))
+  refine le_trans (le_of_eq ?_) h2
+  rw [Real.exp_neg]
+  field_simp
 
 /-- The sufficiency part of the exact condition. -/
 private lemma isMZHardy_exampleSet_of_le {γ : ℝ} (hγ : 0 < γ) {α : ℕ → ℝ} (hα : ∀ n, 0 < α n)
@@ -480,36 +543,13 @@ private lemma isMZHardy_exampleSet_of_le {γ : ℝ} (hγ : 0 < γ) {α : ℕ →
     refine (norm_hardyKernelN_self_le n (by rw [hβn]; linarith)).trans ?_
     rw [hβn]
     exact inv_anti₀ ha2 (by have := (hα n).le; gcongr)
-  have hrβ : ‖r.eval β‖ ^ 2 ≤ d * (E * circleMean γ n p) := by
-    refine (norm_eval_sq_le_hardy (natDegree_le_of_degree_le hrdeg.le) β).trans ?_
-    rw [← normSqH]
-    exact mul_le_mul hKβ hrN (normSqH_nonneg r) (by positivity)
-  have hpβ : ‖p.eval β‖ ^ 2 ≤ d * extraTerm α n p := by
-    have hK1 := one_le_norm_hardyKernelN_self n β
-    rw [extraTerm, ← hβ, ← mul_div_assoc, le_div_iff₀ (by linarith), mul_comm d]
-    exact mul_le_mul_of_nonneg_left hKβ (sq_nonneg _)
-  have hcb : ‖c‖ * (Real.exp (-(2 * γ)) / 2) ≤ ‖p.eval β‖ + ‖r.eval β‖ := by
-    have h1 : Real.exp (-(2 * γ)) / 2 ≤ ‖β ^ n - s ^ n‖ := by
-      have h2 := exp_neg_two_mul_le_pow hγ.le hn.le
-      have h3 : ‖β ^ n‖ ≤ Real.exp (-(2 * γ)) / 2 := by
-        rw [norm_pow, hβn]
-        exact (pow_le_pow_left₀ (hα n).le hαa n).trans han
-      have h4 : ‖s ^ n‖ = (1 - γ / n) ^ n := by
-        rw [norm_pow, hs, Complex.norm_real, Real.norm_of_nonneg]
-        rw [sub_nonneg, div_le_one hn0]; linarith
-      have h5 := norm_sub_norm_le (s ^ n) (β ^ n)
-      rw [norm_sub_rev] at h5
-      linarith
-    refine (mul_le_mul_of_nonneg_left h1 (norm_nonneg c)).trans ?_
-    rw [← norm_mul]
-    refine le_trans (le_of_eq ?_) (norm_sub_le _ _)
-    rw [hreval β, add_sub_cancel_left]
+  have hrβ : ‖r.eval β‖ ^ 2 ≤ d * (E * circleMean γ n p) :=
+    sq_norm_eval_le_mul (natDegree_le_of_degree_le hrdeg.le) hKβ hrN
+  have hpβ : ‖p.eval β‖ ^ 2 ≤ d * extraTerm α n p := sq_norm_eval_extraPt_le hKβ p
   have hc2 : ‖c‖ ^ 2 ≤ 8 * E * (d * extraTerm α n p + d * (E * circleMean γ n p)) := by
-    have h1 : ‖c‖ ≤ 2 * Real.exp (2 * γ) * (‖p.eval β‖ + ‖r.eval β‖) := by
-      have h2 := mul_le_mul_of_nonneg_left hcb (by positivity : (0 : ℝ) ≤ 2 * Real.exp (2 * γ))
-      refine le_trans (le_of_eq ?_) h2
-      rw [Real.exp_neg]
-      field_simp
+    have h1 : ‖c‖ ≤ 2 * Real.exp (2 * γ) * (‖p.eval β‖ + ‖r.eval β‖) :=
+      norm_leading_le hγ hn (by rw [hβn]; exact (pow_le_pow_left₀ (hα n).le hαa n).trans han)
+        (hreval β)
     have h3 : Real.exp (2 * γ) ^ 2 = E := by
       rw [hE, ← Real.exp_natCast_mul]
       ring_nf
@@ -520,13 +560,9 @@ private lemma isMZHardy_exampleSet_of_le {γ : ℝ} (hγ : 0 < γ) {α : ℕ →
     rw [mul_pow, mul_pow, h3] at h4
     nlinarith [mul_le_mul_of_nonneg_left h5 (by positivity : (0 : ℝ) ≤ 4 * E)]
   have hN : normSqH p ≤ 2 * normSqH r + 3 * ‖c‖ ^ 2 := by
-    refine normSqH_le_of_leading hnN hp (natDegree_le_of_degree_le hrdeg.le) ?_
-    have h4 : γ / n < 1 := by rw [div_lt_one hn0]; linarith
-    have h5 : 0 < γ / n := div_pos hγ hn0
-    rw [norm_pow]
-    refine pow_le_one₀ (norm_nonneg _) ?_
-    rw [hs, Complex.norm_real, Real.norm_eq_abs, abs_le]
-    constructor <;> linarith
+    refine normSqH_le_of_leading hnN hp ?_
+    rw [norm_pow, hs, Complex.norm_real]
+    exact pow_le_one₀ (norm_nonneg _) (abs_one_sub_div_le_one hγ hn)
   have hEd : E ≤ E ^ 2 * d := by
     calc E = E * 1 * 1 := by ring
       _ ≤ E * E * d := by gcongr
@@ -544,39 +580,27 @@ private lemma perturbation_zero {α : ℕ → ℝ} {n : ℕ} (hhalf : |α n| ≤
     ‖p.coeff 0‖ ^ 2 ≤ 2 * ‖p.eval (extraPt α n)‖ ^ 2 + 4 * α n ^ 2 * normSqH p ∧
       ‖p.eval (extraPt α n)‖ ^ 2 ≤ 2 * extraTerm α n p := by
   set a₀ := p.coeff 0
-  set q := p.divX with hq
-  have hpq : ∀ z, p.eval z = z * q.eval z + a₀ := fun z ↦ by
-    have := congrArg (Polynomial.eval z) (X_mul_divX_add p)
-    rw [eval_add, eval_mul, eval_X, eval_C] at this
-    exact this.symm
+  set q := p.divX
   have hN : normSqH q ≤ normSqH p := by
-    rw [normSqH_eq_sum (Nat.lt_succ_of_le hp), normSqH_eq_sum (Nat.lt_succ_of_le hn),
-      Finset.sum_range_succ' (fun k ↦ ‖p.coeff k‖ ^ 2), Finset.sum_range_succ]
-    simp only [hq, coeff_divX]
-    rw [coeff_eq_zero_of_natDegree_lt (Nat.lt_succ_of_le hp)]
-    simp
-  set β := extraPt α n with hβ
+    rw [normSqH_eq_add_divX hp]
+    exact le_add_of_nonneg_left (sq_nonneg _)
+  set β := extraPt α n
   have hβn : ‖β‖ = |α n| := norm_extraPt α n
   have hKβ : ‖hardyKernelN n β β‖ ≤ 2 := by
     refine (norm_hardyKernelN_self_le n (by rw [hβn]; linarith)).trans ?_
     have : ‖β‖ ^ 2 ≤ 1 / 4 := by
       rw [hβn]; nlinarith [abs_nonneg (α n)]
     exact inv_le_of_inv_le₀ two_pos (by linarith)
-  have h6 : ‖q.eval β‖ ^ 2 ≤ 2 * normSqH p := by
-    refine (norm_eval_sq_le_hardy hn β).trans ?_
-    rw [← normSqH]
-    exact mul_le_mul hKβ hN (normSqH_nonneg q) zero_le_two
+  have h6 : ‖q.eval β‖ ^ 2 ≤ 2 * normSqH p := sq_norm_eval_le_mul hn hKβ hN
   refine ⟨?_, ?_⟩
   · have h8 : ‖a₀‖ ≤ ‖p.eval β‖ + |α n| * ‖q.eval β‖ := by
       rw [← hβn, ← norm_mul]
       refine le_trans (le_of_eq ?_) (norm_sub_le _ _)
-      rw [hpq, add_sub_cancel_left]
+      rw [eval_eq_mul_eval_divX_add p, add_sub_cancel_left]
     have h9 := mul_le_mul_of_nonneg_left h6 (sq_nonneg (α n))
     nlinarith [pow_le_pow_left₀ (norm_nonneg _) h8 2,
       sq_nonneg (‖p.eval β‖ - |α n| * ‖q.eval β‖), sq_abs (α n)]
-  · have hK1 := one_le_norm_hardyKernelN_self n β
-    rw [extraTerm, ← hβ, ← mul_div_assoc, le_div_iff₀ (by linarith), mul_comm 2]
-    exact mul_le_mul_of_nonneg_left hKβ (sq_nonneg _)
+  · exact sq_norm_eval_extraPt_le hKβ p
 
 /-! ### The statements of the example -/
 
@@ -591,16 +615,17 @@ theorem example_i {γ : ℝ} {α : ℕ → ℝ} (hα : ∀ n, 0 < α n)
   set p : ℂ[X] := X ^ n - C (((1 - γ / n : ℝ) : ℂ) ^ n) with hp
   have hsum : sampleSum (hardyKernelN n) (exampleSet γ α n ∩ annulus γ n)
       (fun z ↦ p.eval z) = 0 := by
-    refine tsum_eq_zero_iff.2 fun a ↦ ?_
-    obtain ⟨a, ha, haC⟩ := a
-    rw [exampleSet_eq] at ha
-    rcases ha with ⟨k, rfl⟩ | rfl
-    · simp only [hp, eval_X_pow_sub_circlePt hnpos.ne', eNorm_zero, ne_eq, OfNat.ofNat_ne_zero,
-        not_false_eq_true, zero_pow, ENNReal.zero_div]
-    · have := haC.1
-      rw [norm_extraPt, abs_of_pos (hα n)] at this
-      linarith
-  have hlow := ((h n hn0).2 p (natDegree_X_pow_sub_C_le _ _)).1
+    have hsub : exampleSet γ α n ∩ annulus γ n ⊆ range fun k : Fin n ↦ circlePt γ n k := by
+      rintro a ⟨ha, haC⟩
+      rw [exampleSet_eq] at ha
+      rcases ha with ha | rfl
+      · exact ha
+      · have := haC.1
+        rw [norm_extraPt, abs_of_pos (hα n)] at this
+        linarith
+    exact nonpos_iff_eq_zero.1
+      ((sampleSum_mono hsub).trans_eq (sampleSum_circlePt_X_pow_sub hnpos.ne'))
+  have hlow := ((h n hn0).2 p (natDegree_X_pow_sub_C _).le).1
   rw [hsum, hardySq_eval_eq_circleAverage, ← normSqH, ← ENNReal.ofReal_mul hA.le,
     nonpos_iff_eq_zero, ENNReal.ofReal_eq_zero] at hlow
   have := mul_le_mul_of_nonneg_left (one_le_normSqH_X_pow_sub_C hnpos
@@ -627,13 +652,13 @@ theorem example_ii {γ : ℝ} {α : ℕ → ℝ} (hα : ∀ n, 0 < α n) :
     rcases hz with ⟨k, rfl⟩ | rfl
     · have : circleProj (circlePt γ n k) =
           Complex.exp (2 * Real.pi * Complex.I / n) ^ (k : ℕ) := by
-        rw [circleProj, norm_circlePt, abs_of_pos hs, circlePt,
-          mul_div_cancel_left₀ _ (Complex.ofReal_ne_zero.2 hs.ne'), exp_root_eq_pow]
+        rw [circlePt, circleProj_ofReal_mul hs, circleProj_of_norm_eq_one (norm_exp_root n k),
+          exp_root_eq_pow]
       rw [this, hp, eval_sub, eval_pow, eval_X, eval_C, ← pow_mul, mul_comm (k : ℕ), pow_mul,
         (Complex.isPrimitiveRoot_exp n hnpos.ne').pow_eq_one, one_pow, sub_self]
     · refine absurd ?_ hne
-      rw [circleProj, norm_extraPt, abs_of_pos (hα n), extraPt,
-        mul_div_cancel_left₀ _ (Complex.ofReal_ne_zero.2 (hα n).ne')]
+      rw [extraPt, circleProj_ofReal_mul (hα n),
+        circleProj_of_norm_eq_one (norm_exp_two_pi_I_div_sq n)]
   have hval : ‖p.eval e‖ ≤ 2 * Real.pi / n := by
     have h1 : e ^ n = Complex.exp (Complex.I * ((2 * Real.pi / n : ℝ) : ℂ)) := by
       rw [he, ← Complex.exp_natCast_mul]
@@ -662,7 +687,7 @@ theorem example_ii {γ : ℝ} {α : ℕ → ℝ} (hα : ∀ n, 0 < α n) :
     rw [ENNReal.ofReal_div_of_pos hnR, ENNReal.ofReal_pow (by positivity),
       ENNReal.ofReal_natCast, ← ofReal_norm]
     gcongr
-  have hlow := (((h n hn0).2 p (natDegree_X_pow_sub_C_le _ _)).1).trans hsum
+  have hlow := (((h n hn0).2 p (natDegree_X_pow_sub_C _).le).1).trans hsum
   rw [← normSqH, ENNReal.ofReal_le_ofReal_iff (by positivity)] at hlow
   have := mul_le_mul_of_nonneg_left (one_le_normSqH_X_pow_sub_C hnpos 1) hA.le
   rw [← hp] at this
@@ -684,18 +709,12 @@ theorem example_iii {γ : ℝ} (hγ : 0 < γ) {α : ℕ → ℝ} (hα0 : Tendsto
   rw [inv_mul_le_iff₀ (by positivity)]
   have hn0 : (0 : ℝ) < n := by linarith
   have hnN : 0 < n := by exact_mod_cast hn0
-  set a₀ := p.coeff 0 with ha₀
+  set a₀ := p.coeff 0
   set q := p.divX with hq
-  have hpq : ∀ z, p.eval z = z * q.eval z + a₀ := fun z ↦ by
-    have := congrArg (Polynomial.eval z) (X_mul_divX_add p)
-    rw [eval_add, eval_mul, eval_X, eval_C] at this
-    exact this.symm
+  have hpq : ∀ z, p.eval z = z * q.eval z + a₀ := eval_eq_mul_eval_divX_add p
   have hqdeg : q.natDegree < n := by
-    rw [hq, natDegree_divX_eq_natDegree_tsub_one]; omega
-  have hN : normSqH p = ‖a₀‖ ^ 2 + normSqH q := by
-    rw [normSqH_eq_sum (Nat.lt_succ_of_le hp), normSqH_eq_sum hqdeg, Finset.sum_range_succ',
-      add_comm]
-    simp only [hq, coeff_divX, ha₀]
+    rw [hq, natDegree_divX_eq_natDegree_tsub_one]; lia
+  have hN : normSqH p = ‖a₀‖ ^ 2 + normSqH q := normSqH_eq_add_divX hp
   have hγn : γ / n < 1 / 2 := by rw [div_lt_iff₀ hn0]; linarith
   -- the norm of `q` in terms of the values of `p` at the points near the circle
   have hmean : circleMean γ n q ≤ 8 * (circleMean γ n p + ‖a₀‖ ^ 2) := by
@@ -733,6 +752,41 @@ theorem example_iii {γ : ℝ} (hγ : 0 < γ) {α : ℕ → ℝ} (hα0 : Tendsto
   have := mul_nonneg (zero_le_one.trans hC0) h15
   linarith
 
+/-- If `αₙ` is close to `1`, the term of the sampling sum at the remaining point is small for the
+polynomial `zⁿ - (1 - γ/n)ⁿ`. -/
+private lemma extraTerm_X_pow_sub_le {γ : ℝ} (hγ : 0 < γ) {α : ℕ → ℝ} {n m : ℕ} {a : ℝ}
+    (hm : 0 < m) (hmn : m ≤ n) (hn : 2 * γ < n) (ha0 : 0 < a) (ham : 1 / 2 ≤ a ^ (2 * m))
+    (haα : a < α n) (hα1 : α n < 1) :
+    extraTerm α n (X ^ n - C (((1 - γ / n : ℝ) : ℂ) ^ n)) ≤ 8 / m := by
+  have : (0 : ℝ) < m := Nat.cast_pos.2 hm
+  have hα0 : 0 < α n := ha0.trans haα
+  have hβn : ‖extraPt α n‖ = α n := by rw [norm_extraPt, abs_of_pos hα0]
+  have hK : (m : ℝ) / 2 ≤ ‖hardyKernelN n (extraPt α n) (extraPt α n)‖ := by
+    rw [norm_hardyKernelN_self, hβn]
+    calc (m : ℝ) / 2 = ∑ _k ∈ Finset.range m, (1 / 2 : ℝ) := by
+          rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]; ring
+      _ ≤ ∑ k ∈ Finset.range m, α n ^ (2 * k) := by
+          refine Finset.sum_le_sum fun k hk ↦ ?_
+          have hk' : 2 * k ≤ 2 * m := by have := Finset.mem_range.1 hk; lia
+          exact ham.trans ((pow_le_pow_of_le_one ha0.le (haα.trans hα1).le hk').trans
+            (pow_le_pow_left₀ ha0.le haα.le _))
+      _ ≤ ∑ k ∈ Finset.range (n + 1), α n ^ (2 * k) :=
+          Finset.sum_le_sum_of_subset_of_nonneg (Finset.range_subset_range.2 (by lia))
+            fun k _ _ ↦ pow_nonneg hα0.le _
+  have hval : ‖(X ^ n - C (((1 - γ / n : ℝ) : ℂ) ^ n)).eval (extraPt α n)‖ ≤ 2 := by
+    rw [eval_sub, eval_pow, eval_X, eval_C]
+    refine (norm_sub_le _ _).trans ?_
+    have h1 : ‖extraPt α n‖ ^ n ≤ 1 := by
+      rw [hβn]; exact pow_le_one₀ hα0.le hα1.le
+    have h2 : ‖((1 - γ / n : ℝ) : ℂ)‖ ^ n ≤ 1 := by
+      rw [Complex.norm_real]
+      exact pow_le_one₀ (norm_nonneg _) (abs_one_sub_div_le_one hγ hn)
+    rw [norm_pow, norm_pow]
+    linarith
+  rw [extraTerm]
+  calc _ ≤ (2 : ℝ) ^ 2 / (m / 2) := by gcongr
+    _ = 8 / m := by ring
+
 /-- The exact condition: the family is a Marcinkiewicz–Zygmund family for `𝒫ₙ` in `H²(𝔻)` if and
 only if the numbers `αₙ` stay away from `1`. -/
 theorem example_iii_iff {γ : ℝ} (hγ : 0 < γ) {α : ℕ → ℝ} (hα : ∀ n, 0 < α n) (hα1 : ∀ n, α n < 1) :
@@ -757,51 +811,16 @@ theorem example_iii_iff {γ : ℝ} (hγ : 0 < γ) {α : ℕ → ℝ} (hα : ∀ 
       (eventually_natCast_gt (2 * γ))))).exists
   obtain ⟨hn0, hnm, hnγ⟩ := hn
   have hnN : n ≠ 0 := by omega
-  set s : ℂ := ((1 - γ / n : ℝ) : ℂ) with hs
+  set s : ℂ := ((1 - γ / n : ℝ) : ℂ)
   set p : ℂ[X] := X ^ n - C (s ^ n) with hp
-  have hlow := ((h n hn0).2 p (natDegree_X_pow_sub_C_le _ _)).1
-  have hzero : sampleSum (hardyKernelN n) (range fun k : Fin n ↦ circlePt γ n k)
-      (fun z ↦ p.eval z) = 0 := by
-    refine tsum_eq_zero_iff.2 fun a ↦ ?_
-    obtain ⟨_, k, rfl⟩ := a
-    simp only [hp, hs, eval_X_pow_sub_circlePt hnN, eNorm_zero, ne_eq, OfNat.ofNat_ne_zero,
-      not_false_eq_true, zero_pow, ENNReal.zero_div]
+  have hlow := ((h n hn0).2 p (natDegree_X_pow_sub_C _).le).1
   have hsum : sampleSum (hardyKernelN n) (exampleSet γ α n) (fun z ↦ p.eval z) ≤
       ENNReal.ofReal (extraTerm α n p) := by
     rw [exampleSet_eq]
     refine sampleSum_union_le.trans_eq ?_
-    rw [hzero, sampleSum_extraPt, zero_add]
-  have hterm : extraTerm α n p ≤ 8 / m := by
-    have hβn : ‖extraPt α n‖ = α n := by rw [norm_extraPt, abs_of_pos (hα n)]
-    have hK : (m : ℝ) / 2 ≤ ‖hardyKernelN n (extraPt α n) (extraPt α n)‖ := by
-      rw [norm_hardyKernelN_self, hβn]
-      calc (m : ℝ) / 2 = ∑ _k ∈ Finset.range m, (1 / 2 : ℝ) := by
-            rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]; ring
-        _ ≤ ∑ k ∈ Finset.range m, α n ^ (2 * k) := by
-            refine Finset.sum_le_sum fun k hk ↦ ?_
-            have hk' : 2 * k ≤ 2 * m := by have := Finset.mem_range.1 hk; omega
-            exact ham.trans ((pow_le_pow_of_le_one ha0.le ha.le hk').trans
-              (pow_le_pow_left₀ ha0.le hna.le _))
-        _ ≤ ∑ k ∈ Finset.range (n + 1), α n ^ (2 * k) :=
-            Finset.sum_le_sum_of_subset_of_nonneg (Finset.range_subset_range.2 (by omega))
-              fun k _ _ ↦ pow_nonneg (hα n).le _
-    have hval : ‖p.eval (extraPt α n)‖ ≤ 2 := by
-      rw [hp, eval_sub, eval_pow, eval_X, eval_C]
-      refine (norm_sub_le _ _).trans ?_
-      have h1 : ‖extraPt α n‖ ^ n ≤ 1 := by
-        rw [hβn]; exact pow_le_one₀ (hα n).le (hα1 n).le
-      have h2 : ‖s‖ ^ n ≤ 1 := by
-        refine pow_le_one₀ (norm_nonneg _) ?_
-        have hnR : (0 : ℝ) < n := by linarith
-        have h4 : γ / n < 1 := by rw [div_lt_one hnR]; linarith
-        have h5 : 0 < γ / n := div_pos hγ hnR
-        rw [hs, Complex.norm_real, Real.norm_eq_abs, abs_le]
-        constructor <;> linarith
-      rw [norm_pow, norm_pow]
-      linarith
-    rw [extraTerm]
-    calc _ ≤ (2 : ℝ) ^ 2 / (m / 2) := by gcongr
-      _ = 8 / m := by ring
+    rw [sampleSum_circlePt_X_pow_sub hnN, sampleSum_extraPt, zero_add]
+  have hterm : extraTerm α n p ≤ 8 / m :=
+    extraTerm_X_pow_sub_le hγ hmN hnm hnγ ha0 ham hna (hα1 n)
   have hfin := hlow.trans (hsum.trans (ENNReal.ofReal_le_ofReal hterm))
   rw [hardySq_eval_eq_circleAverage, ← normSqH, ← ENNReal.ofReal_mul hA.le,
     ENNReal.ofReal_le_ofReal_iff (by positivity)] at hfin

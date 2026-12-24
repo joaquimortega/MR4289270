@@ -12,15 +12,14 @@ public import MZPolynomials.HardyKernels
 
 Lemma 3.3 of the paper, and its iteration in the proof of Theorem 3.2.
 
-## Implementation notes
-
 The polynomial (37) is built as a product over the multiset of the roots of `p`, one factor for each
-root, and all its properties are proved factor by factor.
+root, and all its properties are proved factor by factor (`exists_minimum_phase`). Composed with a
+dilation it gives Lemma 3.3 (`lemma3_3`); iterating and extracting a convergent subsequence of the
+coefficients gives the limit polynomial on the circle (`exists_limit_polynomial`). The file also
+contains some facts on `circleProj`, on `A_{γ/n}` and on `𝒫ₙ ⊆ H²` used in the later modules.
 
-NOTEBOOK (E-15): in (37) the leading coefficient of `p` is missing.
-
-NOTEBOOK (E-14): the inclusions `Λₙ⁽ˡ⁾ ⊆ 𝔻` in the proofs of Lemma 3.3 and Theorem 3.2 are not true;
-they are not used.
+For the leading coefficient missing in (37) see E-15 in `NOTEBOOK.md`, and for the inclusions
+`Λₙ⁽ˡ⁾ ⊆ 𝔻` in the proofs of Lemma 3.3 and Theorem 3.2 see E-14.
 -/
 
 public section
@@ -29,6 +28,45 @@ open MeasureTheory Metric Polynomial Set Filter
 open scoped ENNReal NNReal ComplexConjugate Topology
 
 namespace MZPolynomials
+
+/-- The projection on the circle does not change under multiplication by a positive number. -/
+theorem circleProj_ofReal_mul {t : ℝ} (ht : 0 < t) (a : ℂ) : circleProj (t * a) = circleProj a := by
+  rw [circleProj, circleProj, norm_mul, Complex.norm_real, Real.norm_of_nonneg ht.le,
+    Complex.ofReal_mul, mul_div_mul_left _ _ (Complex.ofReal_ne_zero.2 ht.ne')]
+
+/-- The points of the circle are their own projections. -/
+theorem circleProj_of_norm_eq_one {z : ℂ} (hz : ‖z‖ = 1) : circleProj z = z := by
+  rw [circleProj, hz, Complex.ofReal_one, div_one]
+
+/-- The projection of a point other than `0` is on the circle. -/
+theorem norm_circleProj {a : ℂ} (ha : a ≠ 0) : ‖circleProj a‖ = 1 := by
+  rw [circleProj, norm_div, Complex.norm_real, norm_norm, div_self (norm_ne_zero_iff.2 ha)]
+
+/-- The points of `A_{γ/n}`, `2 γ < n`, have modulus at least `1/2`. -/
+theorem half_le_norm_of_mem_wideAnnulus {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 * γ < n) {a : ℂ}
+    (ha : a ∈ wideAnnulus γ n) : 1 / 2 ≤ ‖a‖ := by
+  have hn0 : (0 : ℝ) < n := by linarith
+  have hx : γ / n ≤ 1 / 2 := by rw [div_le_iff₀ hn0]; linarith
+  exact le_trans (by linarith) ha.1
+
+/-- The points of `A_{γ/n}`, `2 γ < n`, are not `0`. -/
+theorem ne_zero_of_mem_wideAnnulus {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 * γ < n) {a : ℂ}
+    (ha : a ∈ wideAnnulus γ n) : a ≠ 0 :=
+  norm_pos_iff.1 (lt_of_lt_of_le (by norm_num) (half_le_norm_of_mem_wideAnnulus hγ hn ha))
+
+/-- The kernel of `𝒫ₙ` does not vanish on the diagonal. -/
+theorem hardyKernelN_self_ne_zero (n : ℕ) (z : ℂ) : hardyKernelN n z z ≠ 0 :=
+  norm_pos_iff.1 (one_pos.trans_le (one_le_norm_hardyKernelN_self n z))
+
+/-- Parseval's identity on the unit circle for a polynomial of degree at most `n`. -/
+theorem circleAverage_norm_eval_sq_of_natDegree_le {p : ℂ[X]} {n : ℕ} (hp : p.natDegree ≤ n) :
+    Real.circleAverage (fun z ↦ ‖p.eval z‖ ^ 2) 0 1 =
+      ∑ k ∈ Finset.range (n + 1), ‖p.coeff k‖ ^ 2 := by
+  rw [circleAverage_norm_eval_sq]
+  simp only [one_pow, mul_one]
+  refine Finset.sum_subset (Finset.range_mono (by lia)) fun k _ hk ↦ ?_
+  rw [coeff_eq_zero_of_natDegree_lt (by simpa [Nat.lt_succ_iff] using hk), norm_zero,
+    zero_pow two_ne_zero]
 
 /-- The norm of `z - a` against that of `1 - ā z`. -/
 private lemma sq_norm_sub_sub_sq_norm (a z : ℂ) :
@@ -183,14 +221,10 @@ theorem movePoint_mem {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 4 * γ < n) {a :
 /-- The new point has the same projection on the circle. -/
 theorem circleProj_movePoint {γ : ℝ} (hγ : 0 < γ) (n : ℕ) {a : ℂ} (ha : a ≠ 0) :
     circleProj (movePoint γ n a) = circleProj a := by
-  have key : ∀ t : ℝ, 0 < t → circleProj (t * a) = circleProj a := fun t ht ↦ by
-    have ht' : (t : ℂ) ≠ 0 := Complex.ofReal_ne_zero.2 ht.ne'
-    rw [circleProj, circleProj, norm_mul, Complex.norm_real, Real.norm_of_nonneg ht.le,
-      Complex.ofReal_mul, mul_div_mul_left _ _ ht']
   have hr : 0 < 1 + γ / (3 * n) := by positivity
   unfold movePoint
   split_ifs
-  · exact key _ hr
+  · exact circleProj_ofReal_mul hr a
   · have ha' : 0 < ‖a‖ := norm_pos_iff.2 ha
     have e : ((1 + γ / (3 * n) : ℝ) : ℂ) / conj a =
         (((1 + γ / (3 * n)) / ‖a‖ ^ 2 : ℝ) : ℂ) * a := by
@@ -199,7 +233,7 @@ theorem circleProj_movePoint {γ : ℝ} (hγ : 0 < γ) (n : ℕ) {a : ℂ} (ha :
       rw [Complex.ofReal_div, Complex.ofReal_pow, ← Complex.mul_conj']
       field_simp
     rw [e]
-    exact key _ (by positivity)
+    exact circleProj_ofReal_mul (by positivity) a
 
 /-- **Lemma 3.3 (iii)** in a pointwise form: `p₁` is smaller at the new points than `p` at the old
 ones, and its norm is comparable with that of `p`. -/
@@ -259,13 +293,6 @@ theorem exists_reflected {γ : ℝ} (hγ : 0 < γ) {n : ℕ} {p : ℂ[X]} (hp : 
         (inv_ne_zero (by simpa using ha0))
       rwa [map_inv₀, Complex.conj_conj, one_div, inv_inv] at h
 
-/-- The points of `A_{γ/n}`, `4 γ < n`, are not `0`. -/
-private lemma ne_zero_of_mem_wideAnnulus {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 4 * γ < n) {a : ℂ}
-    (ha : a ∈ wideAnnulus γ n) : a ≠ 0 := by
-  have hn0 : (0 : ℝ) < n := by linarith
-  have hx : γ / n < 1 := by rw [div_lt_one hn0]; linarith
-  exact norm_pos_iff.1 (lt_of_lt_of_le (by linarith) ha.1)
-
 /-- **Lemma 3.3**. -/
 theorem lemma3_3 {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 4 * γ < n) {s : Finset ℂ}
     (hs : (s : Set ℂ) ⊆ wideAnnulus γ n) (hinj : InjOn circleProj s) :
@@ -275,8 +302,8 @@ theorem lemma3_3 {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 4 * γ < n) {s : Fins
         Real.exp (-(2 * γ / 3)) * Real.circleAverage (fun z ↦ ‖p.eval z‖ ^ 2) 0 1 ≤
           Real.circleAverage (fun z ↦ ‖q.eval z‖ ^ 2) 0 1 ∧
         (1 / n : ℝ) * ∑ b ∈ t, ‖q.eval b‖ ^ 2 ≤ (1 / n : ℝ) * ∑ a ∈ s, ‖p.eval a‖ ^ 2 := by
-  classical
-  have h0 : ∀ a ∈ s, a ≠ 0 := fun a ha ↦ ne_zero_of_mem_wideAnnulus hγ hn (hs ha)
+  have h0 : ∀ a ∈ s, a ≠ 0 := fun a ha ↦
+    ne_zero_of_mem_wideAnnulus hγ (by linarith) (hs ha)
   have hmi : InjOn (movePoint γ n) s := fun a ha b hb hab ↦ by
     refine hinj ha hb ?_
     rw [← circleProj_movePoint hγ n (h0 a ha), hab, circleProj_movePoint hγ n (h0 b hb)]
@@ -316,7 +343,8 @@ private lemma circleProj_movedPoint {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 4 
   induction l with
   | zero => rfl
   | succ l ih =>
-    have h0 := ne_zero_of_mem_wideAnnulus (by positivity) (four_mul_geom_lt hγ hn l)
+    have h0 := ne_zero_of_mem_wideAnnulus (γ := (3 / 4) ^ l * γ) (by positivity)
+      (by linarith [four_mul_geom_lt hγ hn l, show 0 < (3 / 4) ^ l * γ by positivity])
       (movedPoint_mem hγ hn ha l)
     rw [movedPoint, circleProj_movePoint (by positivity) n h0, ih]
 
@@ -331,21 +359,19 @@ private lemma tendsto_movedPoint {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 4 * �
       (fun l ↦ (movedPoint_mem hγ hn ha l).1) fun l ↦ (movedPoint_mem hγ hn ha l).2
   have e : movedPoint γ n a = fun l ↦ (‖movedPoint γ n a l‖ : ℂ) * circleProj a := by
     funext l
-    have h0 := ne_zero_of_mem_wideAnnulus (by positivity) (four_mul_geom_lt hγ hn l)
+    have h0 := ne_zero_of_mem_wideAnnulus (γ := (3 / 4) ^ l * γ) (by positivity)
+      (by linarith [four_mul_geom_lt hγ hn l, show 0 < (3 / 4) ^ l * γ by positivity])
       (movedPoint_mem hγ hn ha l)
     rw [← circleProj_movedPoint hγ hn ha l, circleProj,
       mul_div_cancel₀ _ (by simpa using h0)]
   rw [e]
   simpa using ((Complex.continuous_ofReal.tendsto 1).comp hnorm).mul_const (circleProj a)
 
-/-- Parseval for the polynomials of degree at most `n`. -/
+/-- Parseval's identity with the sum over `Fin (n + 1)`. -/
 private lemma circleAverage_eq_sum_fin {q : ℂ[X]} {n : ℕ} (hq : q.natDegree ≤ n) :
     Real.circleAverage (fun z ↦ ‖q.eval z‖ ^ 2) 0 1 = ∑ i : Fin (n + 1), ‖q.coeff i‖ ^ 2 := by
-  rw [circleAverage_norm_eval_sq, Fin.sum_univ_eq_sum_range fun i ↦ ‖q.coeff i‖ ^ 2]
-  simp only [one_pow, mul_one]
-  refine Finset.sum_subset (Finset.range_mono (by lia)) fun i _ hi ↦ ?_
-  rw [coeff_eq_zero_of_natDegree_lt (by simpa using hi)]
-  simp
+  rw [circleAverage_norm_eval_sq_of_natDegree_le hq,
+    Fin.sum_univ_eq_sum_range fun i ↦ ‖q.coeff i‖ ^ 2]
 
 private lemma eval_eq_sum_fin {q : ℂ[X]} {n : ℕ} (hq : q.natDegree ≤ n) (z : ℂ) :
     q.eval z = ∑ i : Fin (n + 1), q.coeff i * z ^ (i : ℕ) := by

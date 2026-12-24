@@ -10,7 +10,10 @@ public import MZPolynomials.SamplingSubset
 /-!
 # Sampling implies Marcinkiewicz–Zygmund inequalities
 
-Section 2.4 of the paper: Theorem 2.11, which is also Theorem 1.1 (i).
+Section 2.4 of the paper: Theorem 2.11, which is also Theorem 1.1 (i). The set `Λ` is replaced
+by a uniformly discrete sampling set `Λ' ⊆ Λ` (Lemma 2.5): by Lemma 2.6 and Corollary 2.1 the points
+of `Λ'` near the circle carry little of the norm of a polynomial, so those of the bulk give the
+lower inequality; the upper one follows from Lemma 2.2 (i). See E-06 in `NOTEBOOK.md`.
 -/
 
 public section
@@ -86,9 +89,7 @@ theorem theorem2_11 {Λ : Set ℂ} (h : IsSamplingBergman Λ) :
       refine (lemma2_6 hδ hδ1 hΛ'1 hsep γ n hfd).trans ?_
       have h3 : ENNReal.ofReal (4 / (Real.pi * δ ^ 2)) =
           ENNReal.ofReal (4 / δ ^ 2) * (ENNReal.ofReal Real.pi)⁻¹ := by
-        rw [← ENNReal.ofReal_inv_of_pos Real.pi_pos, ← ENNReal.ofReal_mul (by positivity)]
-        congr 1
-        field_simp
+        rw [← div_eq_mul_inv, ← ENNReal.ofReal_div_of_pos Real.pi_pos, div_div, mul_comm Real.pi]
       rw [h3, mul_assoc]
       refine (mul_le_mul_right h2 _).trans_eq ?_
       rw [← mul_assoc, ← ENNReal.ofReal_mul (by positivity)]

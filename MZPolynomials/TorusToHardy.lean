@@ -13,11 +13,10 @@ public import MZPolynomials.Reflection
 
 Section 3.2 of the paper: Theorem 3.2 and Theorem 1.2.
 
-## Implementation notes
-
-Theorems 3.2 and 1.2 are both deduced from the private lemma `isMZHardy_of_torus`, which reduces
-them to the statement `exists_mz_of_torus` on finite families of points, used only for large
-degrees.
+The inequalities are first proved for finite families of points, which may be repeated
+(`exists_mz_of_torus`): the lower one with the limit polynomial of `Reflection`, the upper one with
+the sampling inequalities on the circle of `AnalysisToolkit`, and the weights with Lemma 3.1.
+Theorems 3.2 and 1.2 are both deduced from this statement for large degrees.
 -/
 
 public section
@@ -49,13 +48,6 @@ private lemma norm_circleProj_sub_le {a b : ℂ} (ha : a ≠ 0) (hb : b ≠ 0) :
   rw [Real.norm_eq_abs, norm_sub_rev]
   exact abs_norm_sub_norm_le _ _
 
-/-- The points of `A_{γ/n}`, `2 γ < n`, have modulus at least `1/2`. -/
-private lemma half_le_norm {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 * γ < n) {a : ℂ}
-    (ha : a ∈ wideAnnulus γ n) : 1 / 2 ≤ ‖a‖ := by
-  have hn0 : (0 : ℝ) < n := by linarith
-  have hx : γ / n ≤ 1 / 2 := by rw [div_le_iff₀ hn0]; linarith
-  exact le_trans (by linarith) ha.1
-
 /-- The points of `A_{γ/n}`, `2 γ < n`, are within `2 γ / n` of the circle. -/
 private lemma abs_norm_sub_one_le {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 * γ < n) {a : ℂ}
     (ha : a ∈ wideAnnulus γ n) : |‖a‖ - 1| ≤ 2 * γ / n := by
@@ -84,15 +76,15 @@ private lemma ncard_ball_le_of_ncard_arc_le {γ : ℝ} (hγ : 0 < γ) {n : ℕ} 
   obtain ⟨θ, hθ⟩ := Circle.exp_surjective (z j₀)
   have hsub : {j | x j ∈ ball w (1 / n)} ⊆
       {j | z j ∈ Circle.exp '' Ioo (θ - 13 / n) (θ - 13 / n + 26 / n)} := fun j hj ↦ by
-    have h0 : ∀ k, x k ≠ 0 := fun k ↦
-      norm_pos_iff.1 (lt_of_lt_of_le (by norm_num) (half_le_norm hγ hn (hx k)))
+    have h0 : ∀ k, x k ≠ 0 := fun k ↦ ne_zero_of_mem_wideAnnulus hγ hn (hx k)
     have h3 : ‖x j₀ - x j‖ ≤ 2 / n := by
       rw [← dist_eq_norm, show (2 : ℝ) / n = 1 / n + 1 / n by ring]
       exact (dist_triangle_right _ _ w).trans (add_le_add (le_of_lt hj₀) (le_of_lt hj))
     have h4 : ‖(z j₀ : ℂ) - z j‖ ≤ 8 / n := by
       rw [hz, hz]
       refine (norm_circleProj_sub_le (h0 _) (h0 _)).trans ?_
-      have h5 := half_le_norm hγ hn (hx j₀)
+      have h5 := half_le_norm_of_mem_wideAnnulus hγ hn
+        (hx j₀)
       rw [div_le_iff₀ (lt_of_lt_of_le (by norm_num) h5)]
       calc 2 * ‖x j₀ - x j‖ ≤ 8 / n * (1 / 2) := by
             rw [show (8 : ℝ) / n * (1 / 2) = 2 * (2 / n) by ring]; gcongr
@@ -129,12 +121,8 @@ theorem exists_upper_of_torus {γ : ℝ} (hγ : 0 < γ) (B : ℝ) :
   refine ⟨C₄ * (27 * (C₁ * B')) + 1, by positivity, fun n hn L x hx htor p hp ↦ ?_⟩
   have hn0 : (0 : ℝ) < n := by linarith
   have hn1 : 1 ≤ n := Nat.cast_pos.1 hn0
-  have h0 : ∀ k, x k ≠ 0 := fun k ↦
-    norm_pos_iff.1 (lt_of_lt_of_le (by norm_num) (half_le_norm hγ hn (hx k)))
-  have hz : ∀ k, circleProj (x k) ∈ Submonoid.unitSphere ℂ := fun k ↦ by
-    change circleProj (x k) ∈ sphere (0 : ℂ) 1
-    rw [mem_sphere_zero_iff_norm, circleProj, norm_div, Complex.norm_real, norm_norm,
-      div_self (norm_ne_zero_iff.2 (h0 k))]
+  have hz : ∀ k, circleProj (x k) ∈ Submonoid.unitSphere ℂ := fun k ↦
+    mem_sphere_zero_iff_norm.2 (norm_circleProj (ne_zero_of_mem_wideAnnulus hγ hn (hx k)))
   set z : Fin L → Circle := fun k ↦ ⟨circleProj (x k), hz k⟩
   have hI : ∀ q : ℂ[X], 0 ≤ Real.circleAverage (fun z ↦ ‖q.eval z‖ ^ 2) 0 1 := fun q ↦
     Real.circleAverage_nonneg_of_nonneg fun _ _ ↦ sq_nonneg _
@@ -182,7 +170,7 @@ theorem exists_mz_of_torus {γ : ℝ} (hγ : 0 < γ) {A : ℝ} (hA : 0 < A) (B :
   have hK : ∀ k, c₁ * n ≤ ‖hardyKernelN n (x k) (x k)‖ ∧
       ‖hardyKernelN n (x k) (x k)‖ ≤ c₂ * n := fun k ↦ lemma3_1 hγ hn2 (hx k)
   have hK0 : ∀ k, 0 < ‖hardyKernelN n (x k) (x k)‖ := fun k ↦
-    one_pos.trans_le (one_le_norm_hardyKernelN_self n (x k))
+    norm_pos_iff.2 (hardyKernelN_self_ne_zero n (x k))
   constructor
   · obtain ⟨q, hq, hlow, hval⟩ := exists_limit_polynomial hγ hn hp
     have h1 : A * Real.exp (-(8 * γ / 3)) * Real.circleAverage (fun z ↦ ‖p.eval z‖ ^ 2) 0 1 ≤
@@ -204,12 +192,11 @@ theorem exists_mz_of_torus {γ : ℝ} (hγ : 0 < γ) {A : ℝ} (hA : 0 < A) (B :
 /-- A sum of the torus weights over a finite set, in `ℝ≥0∞`. -/
 private lemma tsum_coe_finset_div {n : ℕ} (hn : 0 < n) (s : Finset ℂ) (f : ℂ → ℂ) :
     ∑' a : (s : Set ℂ), ‖f a‖ₑ ^ 2 / (n : ℝ≥0∞) = ENNReal.ofReal (∑ a ∈ s, ‖f a‖ ^ 2 / n) := by
-  have hn0 : (0 : ℝ) < n := Nat.cast_pos.2 hn
-  rw [Finset.tsum_subtype' s fun a ↦ ‖f a‖ₑ ^ 2 / (n : ℝ≥0∞),
-    ENNReal.ofReal_sum_of_nonneg fun _ _ ↦ by positivity]
-  refine Finset.sum_congr rfl fun a _ ↦ ?_
-  rw [ENNReal.ofReal_div_of_pos hn0, ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm,
-    ENNReal.ofReal_natCast]
+  have h := sampleSum_coe_finset (K := fun _ _ ↦ (n : ℂ)) (f := f) s fun _ _ ↦
+    Nat.cast_ne_zero.2 hn.ne'
+  have hn' : ‖(n : ℂ)‖ₑ = n := by
+    rw [← ofReal_norm, Complex.norm_natCast, ENNReal.ofReal_natCast]
+  simpa only [sampleSum, hn', Complex.norm_natCast] using h
 
 /-- Theorem 3.2, where the finite families of points are only given for large degrees. -/
 private lemma isMZHardy_of_torus {Λ T : ℕ → Set ℂ} {γ : ℝ} (hγ : 0 < γ) (h : IsMZTorus T)
@@ -237,7 +224,6 @@ private lemma isMZHardy_of_torus {Λ T : ℕ → Set ℂ} {γ : ℝ} (hγ : 0 < 
           ∑ k, ‖q.eval (circleProj (x k))‖ ^ 2 / n ∧
         ∑ k, ‖q.eval (circleProj (x k))‖ ^ 2 / n ≤
           B * Real.circleAverage (fun z ↦ ‖q.eval z‖ ^ 2) 0 1 := fun q hq ↦ by
-    classical
     have h := (htor n hnn₀).2 q hq
     rw [← himg, ← Finset.coe_image, tsum_coe_finset_div hn0 _ fun z ↦ q.eval z,
       Finset.sum_image hinj, ← hsum fun a ↦ ‖q.eval (circleProj a)‖ ^ 2 / n] at h
@@ -254,9 +240,8 @@ private lemma isMZHardy_of_torus {Λ T : ℕ → Set ℂ} {γ : ℝ} (hγ : 0 < 
       rw [h5, mul_zero]
       exact h2
   have h := hmz n hn4 s.card x (fun k ↦ hs (s.equivFin.symm k).property) hproj p hp
-  have hK : ∀ a ∈ s, hardyKernelN n a a ≠ 0 := fun a _ ↦
-    norm_pos_iff.1 (one_pos.trans_le (one_le_norm_hardyKernelN_self n a))
-  rw [← hsΛ, sampleSum_coe_finset s hK, hardySq_eval_eq_circleAverage,
+  rw [← hsΛ, sampleSum_coe_finset s fun a _ ↦ hardyKernelN_self_ne_zero n a, 
+    hardySq_eval_eq_circleAverage,
     ← ENNReal.ofReal_mul hA'.le, ← ENNReal.ofReal_mul hB'.le,
     ← hsum fun a ↦ ‖p.eval a‖ ^ 2 / ‖hardyKernelN n a a‖]
   exact ⟨ENNReal.ofReal_le_ofReal h.1, ENNReal.ofReal_le_ofReal h.2⟩
@@ -296,11 +281,9 @@ theorem theorem1_2 {L : ℕ → ℕ} {ν : ∀ n, Fin (L n) → ℝ}
     exact hρ n hn k
   have hproj : ∀ n : ℕ, γ < n → ∀ k,
       circleProj ((ρ n k : ℂ) * Circle.exp (ν n k)) = Circle.exp (ν n k) := fun n hn k ↦ by
-    rw [circleProj, hnorm n hn k,
-      mul_div_cancel_left₀ _ (Complex.ofReal_ne_zero.2 (hpos n hn k).ne')]
+    rw [circleProj_ofReal_mul (hpos n hn k), circleProj_of_norm_eq_one (Circle.norm_coe _)]
   refine ⟨hann, isMZHardy_of_torus hγ h (⌊γ⌋₊ + 1) fun n hn _ ↦ ?_⟩
   have hγn : γ < n := (Nat.lt_floor_add_one _).trans_le (by exact_mod_cast hn)
-  classical
   refine ⟨Finset.univ.image fun k ↦ (ρ n k : ℂ) * Circle.exp (ν n k), by simp, ?_, ?_, ?_⟩ <;>
     rw [Finset.coe_image, Finset.coe_univ, image_univ]
   · refine (hann n hγn).trans fun z hz ↦ ⟨hz.1, hz.2.le.trans ?_⟩

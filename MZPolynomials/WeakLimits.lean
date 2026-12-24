@@ -10,8 +10,13 @@ public import MZPolynomials.Separation
 /-!
 # Weak limits of sets
 
-Section 2.5 of the paper, first part: weak convergence of sets and convergence of the sampling sums.
-The convergence (25) of the paper is not true as it is printed; it is replaced by two inequalities.
+Section 2.5 of the paper, first part: weak convergence of sets and convergence of the sampling
+sums. The convergence (25) of the paper is not true as it is printed (`eq25_printed_false`); it is
+replaced by two inequalities, one for the lower limit in open sets (`WeaklyConverges.le_liminf`)
+and one for the upper limit in compact sets (`WeaklyConverges.limsup_le`), which give the
+convergence of the sums for uniformly separated sets (`WeaklyConverges.tendsto_sampleSum`). The
+proofs compare the sets in the discs `B̄(0, r)`, `r < 1` (`weaklyConverges_iff`), and use disjoint
+discs around the points of a finite part of the limit. See E-08 and E-09 in `NOTEBOOK.md`.
 -/
 
 public section
@@ -34,14 +39,6 @@ private lemma exists_mem_sphere_dist_le {c x b : ℂ} {r : ℝ} (hx : x ∈ clos
   rw [dist_left_lineMap, Real.norm_of_nonneg ht.1]
   exact mul_le_of_le_one_left dist_nonneg ht.2
 
-/-- A compact subset of the unit disc is in a disc centred at `0` of radius less than `1`. -/
-private lemma exists_lt_one_subset_closedBall {S : Set ℂ} (hS : IsCompact S) (hS1 : S ⊆ ball 0 1) :
-    ∃ r < 1, S ⊆ closedBall (0 : ℂ) r := by
-  rcases S.eq_empty_or_nonempty with rfl | hne
-  · exact ⟨0, zero_lt_one, empty_subset _⟩
-  · obtain ⟨x, hx, hmax⟩ := hS.exists_isMaxOn hne continuous_norm.continuousOn
-    exact ⟨‖x‖, mem_ball_zero_iff.1 (hS1 hx), fun y hy ↦ mem_closedBall_zero_iff.2 (hmax hy)⟩
-
 /-- The points of `(M ∩ B) ∪ ∂B` are close to `(N ∩ B) ∪ ∂B` if the points of `M` are close to
 points of `N`. -/
 private lemma exists_dist_lt_of_forall_near {M N : Set ℂ} {c : ℂ} {s ρ ε : ℝ} (hε : 0 < ε)
@@ -56,6 +53,31 @@ private lemma exists_dist_lt_of_forall_near {M N : Set ℂ} {c : ℂ} {s ρ ε :
     · obtain ⟨y, hy, hxy⟩ := exists_mem_sphere_dist_le hx.2 hbs
       exact ⟨y, Or.inr hy, hxy.trans_lt hxb⟩
   · exact ⟨x, Or.inr hx, by rwa [dist_self]⟩
+
+/-- The Hausdorff distance in the definition of weak convergence is finite. -/
+private lemma hausdorffEDist_union_sphere_ne_top (M N : Set ℂ) (c : ℂ) {r : ℝ} (hr : 0 ≤ r) :
+    hausdorffEDist (M ∩ closedBall c r ∪ sphere c r) (N ∩ closedBall c r ∪ sphere c r) ≠ ∞ := by
+  have hbdd (P : Set ℂ) : Bornology.IsBounded (P ∩ closedBall c r ∪ sphere c r) :=
+    (isBounded_closedBall.subset inter_subset_right).union isBounded_sphere
+  have hne (P : Set ℂ) : (P ∩ closedBall c r ∪ sphere c r).Nonempty :=
+    (NormedSpace.sphere_nonempty.2 hr).mono subset_union_right
+  exact hausdorffEDist_ne_top_of_nonempty_of_bounded (hne M) (hne N) (hbdd M) (hbdd N)
+
+/-- The Hausdorff distance of two sequences of sets tends to `0` if the points of each set are
+close to points of the other one. -/
+private lemma tendsto_hausdorffDist_zero {A B : ℕ → Set ℂ}
+    (h : ∀ ε : ℝ, 0 < ε → ∀ᶠ n in atTop,
+      (∀ x ∈ A n, ∃ y ∈ B n, dist x y < ε) ∧ ∀ y ∈ B n, ∃ x ∈ A n, dist x y < ε) :
+    Tendsto (fun n ↦ hausdorffDist (A n) (B n)) atTop (𝓝 0) := by
+  refine Metric.tendsto_nhds.2 fun ε hε ↦ ?_
+  filter_upwards [h (ε / 2) (half_pos hε)] with n hn
+  rw [Real.dist_0_eq_abs, abs_of_nonneg hausdorffDist_nonneg]
+  refine (hausdorffDist_le_of_mem_dist (half_pos hε).le (fun x hx ↦ ?_)
+    fun y hy ↦ ?_).trans_lt (half_lt_self hε)
+  · obtain ⟨y, hy, hxy⟩ := hn.1 x hx
+    exact ⟨y, hy, hxy.le⟩
+  · obtain ⟨x, hx, hxy⟩ := hn.2 y hy
+    exact ⟨x, hx, by rw [dist_comm]; exact hxy.le⟩
 
 /-- Weak convergence in terms of the discs centred at `0`. -/
 theorem weaklyConverges_iff {Λ : ℕ → Set ℂ} {L : Set ℂ} :
@@ -76,14 +98,10 @@ theorem weaklyConverges_iff {Λ : ℕ → Set ℂ} {L : Set ℂ} :
         ∀ a ∈ M ∩ closedBall 0 r, ∃ b ∈ N ∩ ball 0 1, dist a b < ε := by
       intro M N hd a ha
       have har : dist a 0 ≤ r := ha.2
-      have hbdd : ∀ P : Set ℂ, Bornology.IsBounded (P ∩ closedBall 0 r' ∪ sphere 0 r') := fun P ↦
-        (isBounded_closedBall.subset inter_subset_right).union isBounded_sphere
-      have hne : ∀ P : Set ℂ, (P ∩ closedBall 0 r' ∪ sphere 0 r').Nonempty := fun P ↦
-        (NormedSpace.sphere_nonempty.2 hr'0.le).mono subset_union_right
       have har' : a ∈ closedBall (0 : ℂ) r' :=
         mem_closedBall.2 (har.trans (by linarith [le_max_left r 0]))
       obtain ⟨b, hb, hab⟩ := exists_dist_lt_of_hausdorffDist_lt (x := a) (Or.inl ⟨ha.1, har'⟩) hd
-        (hausdorffEDist_ne_top_of_nonempty_of_bounded (hne M) (hne N) (hbdd M) (hbdd N))
+        (hausdorffEDist_union_sphere_ne_top M N 0 hr'0.le)
       rcases hb with hb | hb
       · exact ⟨b, ⟨hb.1, closedBall_subset_ball hr'1 hb.2⟩, hab.trans_le (hε' ▸ min_le_left _ _)⟩
       · rw [mem_sphere] at hb
@@ -96,18 +114,14 @@ theorem weaklyConverges_iff {Λ : ℕ → Set ℂ} {L : Set ℂ} :
     obtain ⟨a, ha, hab⟩ := key _ _ (hausdorffDist_comm.trans_lt hn) b hb
     exact ⟨a, ha, by rwa [dist_comm]⟩
   · intro h c s _ hsub
-    obtain ⟨ρ, hρ, hsρ⟩ := exists_lt_one_subset_closedBall (isCompact_closedBall c s) hsub
-    refine Metric.tendsto_nhds.2 fun ε hε ↦ ?_
-    filter_upwards [h ρ hρ (ε / 2) (half_pos hε)] with n hn
-    rw [Real.dist_0_eq_abs, abs_of_nonneg hausdorffDist_nonneg]
-    refine (hausdorffDist_le_of_mem_dist (half_pos hε).le (fun x hx ↦ ?_)
-      fun x hx ↦ ?_).trans_lt (half_lt_self hε)
-    · obtain ⟨y, hy, hxy⟩ := exists_dist_lt_of_forall_near (half_pos hε) hsρ hn.1 x hx
-      exact ⟨y, hy, hxy.le⟩
-    · have hn2 : ∀ b ∈ L ∩ closedBall 0 ρ, ∃ a ∈ Λ n ∩ ball 0 1, dist b a < ε / 2 := by
-        simpa only [dist_comm] using hn.2
-      obtain ⟨y, hy, hxy⟩ := exists_dist_lt_of_forall_near (half_pos hε) hsρ hn2 x hx
-      exact ⟨y, hy, hxy.le⟩
+    obtain ⟨ρ, hρ, hsρ⟩ := exists_lt_subset_ball isClosed_closedBall hsub
+    replace hsρ := hsρ.trans ball_subset_closedBall
+    refine tendsto_hausdorffDist_zero fun ε hε ↦ (h ρ hρ ε hε).mono fun n hn ↦
+      ⟨exists_dist_lt_of_forall_near hε hsρ hn.1, fun y hy ↦ ?_⟩
+    have hn2 : ∀ b ∈ L ∩ closedBall 0 ρ, ∃ a ∈ Λ n ∩ ball 0 1, dist b a < ε := by
+      simpa only [dist_comm] using hn.2
+    obtain ⟨x, hx, hyx⟩ := exists_dist_lt_of_forall_near hε hsρ hn2 y hy
+    exact ⟨x, hx, by rwa [dist_comm]⟩
 
 /-- Weak convergence for a distance `d'` follows from weak convergence for `d` if `d'` is bounded by
 a multiple of `d` on every disc `B̄(0, ρ)`, `ρ < 1`. -/
@@ -117,7 +131,8 @@ private lemma WeaklyConvergesFor.of_le {d d' : ℂ → ℂ → ℝ} {Λ : ℕ �
       ∀ x ∈ closedBall (0 : ℂ) ρ, ∀ y ∈ closedBall (0 : ℂ) ρ, d' x y ≤ C * d x y) :
     WeaklyConvergesFor d' Λ L := by
   intro c r hr hsub ε hε
-  obtain ⟨ρ, hρ, hsρ⟩ := exists_lt_one_subset_closedBall (isCompact_closedBall c r) hsub
+  obtain ⟨ρ, hρ, hsρ⟩ := exists_lt_subset_ball isClosed_closedBall hsub
+  replace hsρ := hsρ.trans ball_subset_closedBall
   obtain ⟨C, hC, hCd⟩ := hd ρ hρ
   have hmem : ∀ M : Set ℂ, ∀ x ∈ M ∩ closedBall c r ∪ sphere c r, x ∈ closedBall (0 : ℂ) ρ :=
     fun M x hx ↦ hsρ (hx.elim (fun h ↦ h.2) fun h ↦ sphere_subset_closedBall h)
@@ -160,30 +175,13 @@ private lemma pseudoDist_bounds {ρ : ℝ} (hρ : ρ < 1) {x y : ℂ} (hx : x �
 /-- The definition with Mathlib's Hausdorff distance is the one for the function `dist`. -/
 theorem weaklyConverges_iff_dist {Λ : ℕ → Set ℂ} {L : Set ℂ} :
     WeaklyConverges Λ L ↔ WeaklyConvergesFor dist Λ L := by
-  have hbdd : ∀ (M : Set ℂ) (c : ℂ) (r : ℝ),
-      Bornology.IsBounded (M ∩ closedBall c r ∪ sphere c r) := fun M c r ↦
-    (isBounded_closedBall.subset inter_subset_right).union isBounded_sphere
-  have hne : ∀ (M : Set ℂ) (c : ℂ) (r : ℝ), 0 < r →
-      (M ∩ closedBall c r ∪ sphere c r).Nonempty := fun M c r hr ↦
-    (NormedSpace.sphere_nonempty.2 hr.le).mono subset_union_right
   constructor
   · intro h c r hr hsub ε hε
     filter_upwards [(h c r hr hsub).eventually_lt_const hε] with n hn
-    have hfin := hausdorffEDist_ne_top_of_nonempty_of_bounded (hne (Λ n) c r hr) (hne L c r hr)
-      (hbdd (Λ n) c r) (hbdd L c r)
+    have hfin := hausdorffEDist_union_sphere_ne_top (Λ n) L c hr.le
     refine ⟨fun x hx ↦ exists_dist_lt_of_hausdorffDist_lt hx hn hfin, fun y hy ↦ ?_⟩
-    obtain ⟨x, hx, hxy⟩ := exists_dist_lt_of_hausdorffDist_lt' hy hn hfin
-    exact ⟨x, hx, hxy⟩
-  · intro h c r hr hsub
-    refine Metric.tendsto_nhds.2 fun ε hε ↦ ?_
-    filter_upwards [h c r hr hsub (ε / 2) (half_pos hε)] with n hn
-    rw [Real.dist_0_eq_abs, abs_of_nonneg hausdorffDist_nonneg]
-    refine (hausdorffDist_le_of_mem_dist (half_pos hε).le (fun x hx ↦ ?_)
-      fun y hy ↦ ?_).trans_lt (half_lt_self hε)
-    · obtain ⟨y, hy, hxy⟩ := hn.1 x hx
-      exact ⟨y, hy, hxy.le⟩
-    · obtain ⟨x, hx, hxy⟩ := hn.2 y hy
-      exact ⟨x, hx, by rw [dist_comm]; exact hxy.le⟩
+    exact exists_dist_lt_of_hausdorffDist_lt' hy hn hfin
+  · exact fun h c r hr hsub ↦ tendsto_hausdorffDist_zero (h c r hr hsub)
 
 /-- The Euclidean and the pseudohyperbolic distances give the same weak convergence. -/
 theorem weaklyConverges_iff_pseudoDist {Λ : ℕ → Set ℂ} {L : Set ℂ} :
@@ -299,6 +297,65 @@ theorem WeaklyConverges.le_liminf {Λ : ℕ → Set ℂ} {L : Set ℂ} (h : Weak
   rw [← tsum_fintype (L := .unconditional _)]
   exact tsum_comp_le_tsum_of_injective hg fun y ↦ F y
 
+/-- In the proof of the upper inequality: around every point `b` of a finite set there is a small
+disc with `F ≤ F b + η` in `S` and at most `K` points of `Λₙ`, for `n` large. -/
+private lemma exists_radius_le_add {Λ : ℕ → Set ℂ} {S : Set ℂ} {F : ℂ → ℝ≥0∞}
+    (hF : ContinuousOn F S) {s : Finset ℂ} (hsS : ∀ b ∈ s, b ∈ S) {K : ℕ}
+    (hK : ∀ b ∈ s, ∃ ε : ℝ, 0 < ε ∧ ∀ᶠ n in atTop, (Λ n ∩ ball b ε).encard ≤ K) {η : ℝ≥0∞}
+    (hη : η ≠ 0) :
+    ∃ ρ : ℂ → ℝ, ∀ b ∈ s, 0 < ρ b ∧ (∀ a ∈ S ∩ ball b (ρ b), F a ≤ F b + η) ∧
+      ∀ᶠ n in atTop, (Λ n ∩ ball b (ρ b)).encard ≤ K := by
+  have hnear : ∀ b ∈ s, ∃ ρ : ℝ, 0 < ρ ∧ (∀ a ∈ S ∩ ball b ρ, F a ≤ F b + η) ∧
+      ∀ᶠ n in atTop, (Λ n ∩ ball b ρ).encard ≤ K := by
+    intro b hb
+    obtain ⟨ρ₁, h1, hK1⟩ := hK b hb
+    have : ∀ᶠ a in 𝓝[S] b, F a ≤ F b + η := by
+      by_cases ht : F b = ∞
+      · simp [ht]
+      · exact ((hF b (hsS b hb)).eventually_lt_const (ENNReal.lt_add_right ht hη)).mono
+          fun _ ↦ le_of_lt
+    obtain ⟨ρ₂, h2, hball⟩ := Metric.mem_nhdsWithin_iff.1 this
+    refine ⟨min ρ₁ ρ₂, lt_min h1 h2, fun a ha ↦ hball ⟨?_, ha.1⟩, hK1.mono fun n hn ↦ ?_⟩
+    · exact ball_subset_ball (min_le_right _ _) ha.2
+    · exact (encard_le_encard (inter_subset_inter_right _
+        (ball_subset_ball (min_le_left _ _)))).trans hn
+  choose! ρ hρ using hnear
+  exact ⟨ρ, hρ⟩
+
+/-- In the proof of the upper inequality: for `n` large, the points of `Λₙ ∩ S` are in any
+neighbourhood `⋃ B(b, ρ b)` of the points of `L ∩ S`. -/
+private lemma WeaklyConverges.eventually_subset_biUnion_ball {Λ : ℕ → Set ℂ} {L : Set ℂ}
+    (h : WeaklyConverges Λ L) (hL : ∀ r < 1, (L ∩ closedBall 0 r).Finite) {S : Set ℂ}
+    (hS : IsCompact S) (hS1 : S ⊆ ball 0 1) {s : Finset ℂ} (hs : (s : Set ℂ) = L ∩ S)
+    {ρ : ℂ → ℝ} (hρ : ∀ b ∈ s, 0 < ρ b) :
+    ∀ᶠ n in atTop, Λ n ∩ S ⊆ ⋃ b ∈ s, (Λ n ∩ S) ∩ ball b (ρ b) := by
+  obtain ⟨r, hr1, hSr⟩ := exists_lt_subset_ball hS.isClosed hS1
+  replace hSr := hSr.trans ball_subset_closedBall
+  have hmem : ∀ b, b ∈ s ↔ b ∈ L ∩ S := fun b ↦ by rw [← hs, Finset.mem_coe]
+  have hS'c : IsCompact (S \ ⋃ b ∈ s, ball b (ρ b)) :=
+    hS.diff (isOpen_biUnion fun _ _ ↦ isOpen_ball)
+  set T := L ∩ closedBall (0 : ℂ) ((r + 1) / 2)
+  have hT : T.Finite := hL _ (by linarith)
+  obtain ⟨δ, hδ, hthick⟩ := hS'c.exists_thickening_subset_open (t := Tᶜ) hT.isClosed.isOpen_compl
+    fun x hx hxT ↦ hx.2 (mem_biUnion (x := x) ((hmem x).2 ⟨hxT.1, hx.1⟩)
+      (mem_ball_self (hρ x ((hmem x).2 ⟨hxT.1, hx.1⟩))))
+  filter_upwards [weaklyConverges_iff.1 h r hr1 (min δ ((1 - r) / 2))
+    (lt_min hδ (by linarith))] with n hn a ha
+  by_contra hna
+  have haS' : a ∈ S \ ⋃ b ∈ s, ball b (ρ b) := by
+    refine ⟨ha.2, fun hab ↦ hna ?_⟩
+    simp only [mem_iUnion] at hab ⊢
+    obtain ⟨b, hb, hab⟩ := hab
+    exact ⟨b, hb, ha, hab⟩
+  obtain ⟨b, hb, hab⟩ := hn.1 a ⟨ha.1, hSr ha.2⟩
+  refine hthick (mem_thickening_iff.2 ⟨a, haS', ?_⟩) ⟨hb.1, ?_⟩
+  · rw [dist_comm]; exact hab.trans_le (min_le_left _ _)
+  · rw [mem_closedBall, dist_comm]
+    have h1 := dist_triangle (0 : ℂ) a b
+    have h2 : dist (0 : ℂ) a ≤ r := by rw [dist_comm]; exact hSr ha.2
+    have h3 := hab.trans_le (min_le_right _ _)
+    linarith
+
 /-- (25), upper inequality: if every point of the limit in the compact set `S` attracts at most `K`
 points of `Λₙ`, the upper limit of the sums over `Λₙ ∩ S` is at most `K` times the sum over
 `L ∩ S`. The set `L` has to be closed in the unit disc: here it is locally finite. -/
@@ -308,17 +365,13 @@ theorem WeaklyConverges.limsup_le {Λ : ℕ → Set ℂ} {L : Set ℂ} (h : Weak
     (hK : ∀ b ∈ L ∩ S, ∃ ε : ℝ, 0 < ε ∧ ∀ᶠ n in atTop, (Λ n ∩ ball b ε).encard ≤ K)
     {F : ℂ → ℝ≥0∞} (hF : ContinuousOn F S) :
     limsup (fun n ↦ ∑' a : (Λ n ∩ S : Set ℂ), F a) atTop ≤ K * ∑' a : (L ∩ S : Set ℂ), F a := by
-  classical
-  obtain ⟨r, hr1, hSr⟩ : ∃ r < 1, S ⊆ closedBall (0 : ℂ) r := by
-    rcases S.eq_empty_or_nonempty with rfl | hne
-    · exact ⟨0, zero_lt_one, empty_subset _⟩
-    · obtain ⟨x, hx, hmax⟩ := hS.exists_isMaxOn hne continuous_norm.continuousOn
-      exact ⟨‖x‖, mem_ball_zero_iff.1 (hS1 hx), fun y hy ↦ mem_closedBall_zero_iff.2 (hmax hy)⟩
-  have hfin : (L ∩ S).Finite := (hL r hr1).subset (inter_subset_inter_right _ hSr)
-  set s := hfin.toFinset with hs
+  obtain ⟨r, hr1, hSr⟩ := exists_lt_subset_ball hS.isClosed hS1
+  have hfin : (L ∩ S).Finite :=
+    (hL r hr1).subset (inter_subset_inter_right _ (hSr.trans ball_subset_closedBall))
+  set s := hfin.toFinset
+  have hs : (s : Set ℂ) = L ∩ S := hfin.coe_toFinset
   have hsum : ∑' a : (L ∩ S : Set ℂ), F a = ∑ b ∈ s, F b := by
-    have : (L ∩ S : Set ℂ) = (s : Set ℂ) := by simp [hs]
-    rw [this]; exact Finset.tsum_subtype s F
+    rw [← hs]; exact Finset.tsum_subtype s F
   rw [hsum]
   refine ENNReal.le_of_forall_pos_le_add fun ε hε _ ↦ ?_
   obtain ⟨η, hη, hηε⟩ : ∃ η : ℝ≥0∞, η ≠ 0 ∧ (K : ℝ≥0∞) * (s.card * η) ≤ ε := by
@@ -327,45 +380,12 @@ theorem WeaklyConverges.limsup_le {Λ : ℕ → Set ℂ} {L : Set ℂ} (h : Weak
     · rw [← mul_assoc, ← mul_div_assoc]
       refine ENNReal.div_le_of_le_mul ?_
       rw [mul_comm]; gcongr; exact le_self_add
-  have hnear : ∀ b ∈ s, ∃ ρ : ℝ, 0 < ρ ∧ (∀ a ∈ S ∩ ball b ρ, F a ≤ F b + η) ∧
-      ∀ᶠ n in atTop, (Λ n ∩ ball b ρ).encard ≤ K := by
-    intro b hb
-    have hb' : b ∈ L ∩ S := by simpa [hs] using hb
-    obtain ⟨ρ₁, h1, hK1⟩ := hK b hb'
-    have : ∀ᶠ a in 𝓝[S] b, F a ≤ F b + η := by
-      by_cases ht : F b = ∞
-      · simp [ht]
-      · exact ((hF b hb'.2).eventually_lt_const (ENNReal.lt_add_right ht hη)).mono fun _ ↦ le_of_lt
-    obtain ⟨ρ₂, h2, hball⟩ := Metric.mem_nhdsWithin_iff.1 this
-    refine ⟨min ρ₁ ρ₂, lt_min h1 h2, fun a ha ↦ hball ⟨?_, ha.1⟩, hK1.mono fun n hn ↦ ?_⟩
-    · exact ball_subset_ball (min_le_right _ _) ha.2
-    · exact (encard_le_encard (inter_subset_inter_right _
-        (ball_subset_ball (min_le_left _ _)))).trans hn
-  choose! ρ hρ hρF hρK using hnear
-  have hS'c : IsCompact (S \ ⋃ b ∈ s, ball b (ρ b)) :=
-    hS.diff (isOpen_biUnion fun _ _ ↦ isOpen_ball)
-  set T := L ∩ closedBall (0 : ℂ) ((r + 1) / 2)
-  have hT : T.Finite := hL _ (by linarith)
-  obtain ⟨δ, hδ, hthick⟩ := hS'c.exists_thickening_subset_open (t := Tᶜ) hT.isClosed.isOpen_compl
-    fun x hx hxT ↦ hx.2 (mem_biUnion (x := x) (by simpa [hs] using ⟨hxT.1, hx.1⟩)
-      (mem_ball_self (hρ x (by simpa [hs] using ⟨hxT.1, hx.1⟩))))
-  have hcov : ∀ᶠ n in atTop, Λ n ∩ S ⊆ ⋃ b ∈ s, (Λ n ∩ S) ∩ ball b (ρ b) := by
-    filter_upwards [weaklyConverges_iff.1 h r hr1 (min δ ((1 - r) / 2))
-      (lt_min hδ (by linarith))] with n hn a ha
-    by_contra hna
-    have haS' : a ∈ S \ ⋃ b ∈ s, ball b (ρ b) := by
-      refine ⟨ha.2, fun hab ↦ hna ?_⟩
-      simp only [mem_iUnion] at hab ⊢
-      obtain ⟨b, hb, hab⟩ := hab
-      exact ⟨b, hb, ha, hab⟩
-    obtain ⟨b, hb, hab⟩ := hn.1 a ⟨ha.1, hSr ha.2⟩
-    refine hthick (mem_thickening_iff.2 ⟨a, haS', ?_⟩) ⟨hb.1, ?_⟩
-    · rw [dist_comm]; exact hab.trans_le (min_le_left _ _)
-    · rw [mem_closedBall, dist_comm]
-      have h1 := dist_triangle (0 : ℂ) a b
-      have h2 : dist (0 : ℂ) a ≤ r := by rw [dist_comm]; exact hSr ha.2
-      have h3 := hab.trans_le (min_le_right _ _)
-      linarith
+  have hsLS : ∀ b ∈ s, b ∈ L ∩ S := fun b hb ↦ hs ▸ Finset.mem_coe.2 hb
+  obtain ⟨ρ, hρ⟩ := exists_radius_le_add hF (fun b hb ↦ (hsLS b hb).2)
+    (fun b hb ↦ hK b (hsLS b hb)) hη
+  have hρF := fun b hb ↦ (hρ b hb).2.1
+  have hρK := fun b hb ↦ (hρ b hb).2.2
+  have hcov := h.eventually_subset_biUnion_ball hL hS hS1 hs fun b hb ↦ (hρ b hb).1
   have hKall : ∀ᶠ n in atTop, ∀ b ∈ s, (Λ n ∩ ball b (ρ b)).encard ≤ K :=
     (Finset.eventually_all s).2 hρK
   refine (limsup_le_of_le (by isBoundedDefault) (a := (K : ℝ≥0∞) * ∑ b ∈ s, (F b + η)) ?_).trans ?_

@@ -6,7 +6,7 @@
 
 ## The example
 `ω_k=e^{2πik/n}`, `s=1-γ/n`, `β_n=α_ne^{2πi/n²}`, `K_n(z)=∑_{k≤n}|z|^{2k}`.
-3. `sum_roots_of_unity`: orthogonality of the characters (`IsPrimitiveRoot.geom_sum_eq_zero`, `Complex.isPrimitiveRoot_exp`), `(1/n)∑_kω_k^{i-j}=δ_{ij}` for `0≤i,j<n`; Parseval (module H).
+3. `inv_mul_sum_norm_eval_sq_roots_of_unity`: orthogonality of the characters (`IsPrimitiveRoot.geom_sum_eq_zero`, `Complex.isPrimitiveRoot_exp`), `(1/n)∑_kω_k^{i-j}=δ_{ij}` for `0≤i,j<n`; Parseval (module H).
 4. **(i)** For large `n`, `β_n ∉ C_{γ/n}`, so the set has at most `n` points; `p=∏(z-sω_k)`, degree `n`, monic, `‖p‖² ≥ 1`, vanishes on the set: the sum is `0`.
 5. **(ii)** `p=z^n-1`, `‖p‖²=2`. The projections are `ω_k` (`s>0`) and `e^{2πi/n²}` (`α_n>0`); `|p(e^{2πi/n²})|=|e^{2πi/n}-1| ≤ 2π/n`. So the sum is `≤ 4π²/n³ → 0`, contradiction with `2A`.
 6. **Upper bound for the family** (any `0<α_n<1`): `(1/n)∑_k|p(sω_k)|²`: `p(sω_k)` is the value at `ω_k` of the polynomial of degree `<n` with the coefficients `a_0+a_ns^n, a_1s,…,a_{n-1}s^{n-1}`; so it is `≤ 2‖p‖²`. `K_n(sω_k) ≥ c n` (Lemma 3.1). `|p(β)|²/K_n(β) ≤ ‖p‖²`.
@@ -22,3 +22,11 @@
 * As in the document: finite Blaschke products replace the infinite product of the paper.
 * The product is `TauCeti.blaschkeProduct`. That its norm in `H²` is `1` is the private lemma
   `hardySq_eq_one_of_norm_eq_one` (continuity on the closed disc is enough).
+
+## Implementation notes (`Example`)
+* `sum_roots_of_unity` is now `inv_mul_sum_norm_eval_sq_roots_of_unity`. The orthogonality of 3 is
+  proved with the geometric sum.
+* Parseval's identity for polynomials, the projections on the circle and `kₙ(z, z) ≠ 0` come from
+  `Reflection`, which `Example` imports.
+* In 8 (⇐) the bound `‖p‖² ≤ 2‖r‖² + 3|c|²` is used (`normSqH_le_of_leading`).
+* In 8 (⇒) the bound for the term at `β_n` is `8/m`, so `A ≤ 8/m`.

@@ -12,3 +12,13 @@
 7. **`exists_mz_of_torus`.** Lower: `∑|p(x_k)|²/n ≥ ∑|p_∞(x̃_k)|²/n ≥ A‖p_∞‖² ≥ Ae^{-8γ/3}‖p‖²`; upper: 6. Then the weights: Lemma 3.1.
 8. **Theorem 3.2.** `n ≥ n₀`, `n>4γ`. `Λ_n` is finite: its image is finite and the projection is injective on it. Enumerate `Λ_n` by `Fin L`; the sum over the image is the sum over `Λ_n` by injectivity; `sampleSum_coe_finset`, `hardySq_eval_eq_circleAverage` to pass from `ℝ` to `ℝ≥0∞`.
 9. **Theorem 1.2.** `x_k=ρ_ke^{iν_k}`; for `n>γ`, `ρ ≥ 1-γ/n>0`, projection `e^{iν_k}`; `C_{γ/n} ⊆ A_{γ/n}`. Use 7 (`exists_mz_of_torus`) for `n>4γ`, `n ≥ n₀`, and not Theorem 3.2: for small `n` nothing is known about `ρ`. The points are different by `hν`.
+
+## Implementation notes
+The proofs follow the text above. Differences:
+* The polynomial of 1 is a product over the multiset of the roots, one factor for each root.
+* `exists_reflected` has no hypothesis `4γ < n` and no condition on the point `a`.
+* Theorems 3.2 and 1.2 are both deduced from `exists_mz_of_torus` through one private lemma
+  (`isMZHardy_of_torus`), used for large degrees only.
+* `Reflection` has the shared public lemmas `circleProj_ofReal_mul`, `circleProj_of_norm_eq_one`,
+  `norm_circleProj`, `half_le_norm_of_mem_wideAnnulus`, `ne_zero_of_mem_wideAnnulus`,
+  `hardyKernelN_self_ne_zero` and `circleAverage_norm_eval_sq_of_natDegree_le`.
