@@ -41,7 +41,7 @@ theorem weaklyConverges_iff_pseudoDist {Λ : ℕ → Set ℂ} {L : Set ℂ} :
 /-- A bound for the number of points of `Λₙ` in an open disc passes to the weak limit. (The paper
 says it for the closed discs, and this is not true.) -/
 theorem WeaklyConverges.encard_inter_ball_le {Λ : ℕ → Set ℂ} {L : Set ℂ}
-    (h : WeaklyConverges Λ L) {w : ℂ} {r : ℝ} (hr : closedBall w r ⊆ ball 0 1) {C : ℕ}
+    (h : WeaklyConverges Λ L) {w : ℂ} {r : ℝ} (hr : ball w r ⊆ ball 0 1) {C : ℕ}
     (hC : ∃ᶠ n in atTop, (Λ n ∩ ball w r).encard ≤ C) : (L ∩ ball w r).encard ≤ C := by
   sorry
 
@@ -59,9 +59,89 @@ theorem WeaklyConverges.limsup_le {Λ : ℕ → Set ℂ} {L : Set ℂ} (h : Weak
     (hL : ∀ r < 1, (L ∩ closedBall 0 r).Finite) {S : Set ℂ} (hS : IsCompact S)
     (hS1 : S ⊆ ball 0 1) {K : ℕ}
     (hK : ∀ b ∈ L ∩ S, ∃ ε : ℝ, 0 < ε ∧ ∀ᶠ n in atTop, (Λ n ∩ ball b ε).encard ≤ K)
-    {F : ℂ → ℝ≥0∞} (hF : ContinuousOn F (ball 0 1)) (hF1 : ∀ z ∈ ball (0 : ℂ) 1, F z ≠ ∞) :
+    {F : ℂ → ℝ≥0∞} (hF : ContinuousOn F S) :
     limsup (fun n ↦ ∑' a : (Λ n ∩ S : Set ℂ), F a) atTop ≤ K * ∑' a : (L ∩ S : Set ℂ), F a := by
-  sorry
+  classical
+  obtain ⟨r, hr1, hSr⟩ : ∃ r < 1, S ⊆ closedBall (0 : ℂ) r := by
+    rcases S.eq_empty_or_nonempty with rfl | hne
+    · exact ⟨0, zero_lt_one, empty_subset _⟩
+    · obtain ⟨x, hx, hmax⟩ := hS.exists_isMaxOn hne continuous_norm.continuousOn
+      exact ⟨‖x‖, mem_ball_zero_iff.1 (hS1 hx), fun y hy ↦ mem_closedBall_zero_iff.2 (hmax hy)⟩
+  have hfin : (L ∩ S).Finite := (hL r hr1).subset (inter_subset_inter_right _ hSr)
+  set s := hfin.toFinset with hs
+  have hsum : ∑' a : (L ∩ S : Set ℂ), F a = ∑ b ∈ s, F b := by
+    have : (L ∩ S : Set ℂ) = (s : Set ℂ) := by simp [hs]
+    rw [this]; exact Finset.tsum_subtype s F
+  rw [hsum]
+  refine ENNReal.le_of_forall_pos_le_add fun ε hε _ ↦ ?_
+  obtain ⟨η, hη, hηε⟩ : ∃ η : ℝ≥0∞, η ≠ 0 ∧ (K : ℝ≥0∞) * (s.card * η) ≤ ε := by
+    refine ⟨ε / (K * s.card + 1), ?_, ?_⟩
+    · simp [ENNReal.div_eq_zero_iff, hε.ne', ENNReal.mul_eq_top]
+    · rw [← mul_assoc, ← mul_div_assoc]
+      refine ENNReal.div_le_of_le_mul ?_
+      rw [mul_comm]; gcongr; exact le_self_add
+  have hnear : ∀ b ∈ s, ∃ ρ : ℝ, 0 < ρ ∧ (∀ a ∈ S ∩ ball b ρ, F a ≤ F b + η) ∧
+      ∀ᶠ n in atTop, (Λ n ∩ ball b ρ).encard ≤ K := by
+    intro b hb
+    have hb' : b ∈ L ∩ S := by simpa [hs] using hb
+    obtain ⟨ρ₁, h1, hK1⟩ := hK b hb'
+    have : ∀ᶠ a in 𝓝[S] b, F a ≤ F b + η := by
+      by_cases ht : F b = ∞
+      · simp [ht]
+      · exact ((hF b hb'.2).eventually_lt_const (ENNReal.lt_add_right ht hη)).mono fun _ ↦ le_of_lt
+    obtain ⟨ρ₂, h2, hball⟩ := Metric.mem_nhdsWithin_iff.1 this
+    refine ⟨min ρ₁ ρ₂, lt_min h1 h2, fun a ha ↦ hball ⟨?_, ha.1⟩, hK1.mono fun n hn ↦ ?_⟩
+    · exact ball_subset_ball (min_le_right _ _) ha.2
+    · exact (encard_le_encard (inter_subset_inter_right _
+        (ball_subset_ball (min_le_left _ _)))).trans hn
+  choose! ρ hρ hρF hρK using hnear
+  have hS'c : IsCompact (S \ ⋃ b ∈ s, ball b (ρ b)) :=
+    hS.diff (isOpen_biUnion fun _ _ ↦ isOpen_ball)
+  set T := L ∩ closedBall (0 : ℂ) ((r + 1) / 2)
+  have hT : T.Finite := hL _ (by linarith)
+  obtain ⟨δ, hδ, hthick⟩ := hS'c.exists_thickening_subset_open (t := Tᶜ) hT.isClosed.isOpen_compl
+    fun x hx hxT ↦ hx.2 (mem_biUnion (x := x) (by simpa [hs] using ⟨hxT.1, hx.1⟩)
+      (mem_ball_self (hρ x (by simpa [hs] using ⟨hxT.1, hx.1⟩))))
+  have hcov : ∀ᶠ n in atTop, Λ n ∩ S ⊆ ⋃ b ∈ s, (Λ n ∩ S) ∩ ball b (ρ b) := by
+    filter_upwards [weaklyConverges_iff.1 h r hr1 (min δ ((1 - r) / 2))
+      (lt_min hδ (by linarith))] with n hn a ha
+    by_contra hna
+    have haS' : a ∈ S \ ⋃ b ∈ s, ball b (ρ b) := by
+      refine ⟨ha.2, fun hab ↦ hna ?_⟩
+      simp only [mem_iUnion] at hab ⊢
+      obtain ⟨b, hb, hab⟩ := hab
+      exact ⟨b, hb, ha, hab⟩
+    obtain ⟨b, hb, hab⟩ := hn.1 a ⟨ha.1, hSr ha.2⟩
+    refine hthick (mem_thickening_iff.2 ⟨a, haS', ?_⟩) ⟨hb.1, ?_⟩
+    · rw [dist_comm]; exact hab.trans_le (min_le_left _ _)
+    · rw [mem_closedBall, dist_comm]
+      have h1 := dist_triangle (0 : ℂ) a b
+      have h2 : dist (0 : ℂ) a ≤ r := by rw [dist_comm]; exact hSr ha.2
+      have h3 := hab.trans_le (min_le_right _ _)
+      linarith
+  have hKall : ∀ᶠ n in atTop, ∀ b ∈ s, (Λ n ∩ ball b (ρ b)).encard ≤ K :=
+    (Finset.eventually_all s).2 hρK
+  refine (limsup_le_of_le (by isBoundedDefault) (a := (K : ℝ≥0∞) * ∑ b ∈ s, (F b + η)) ?_).trans ?_
+  · filter_upwards [hcov, hKall] with n h1 h2
+    calc ∑' a : (Λ n ∩ S : Set ℂ), F a
+        ≤ ∑' a : (⋃ b ∈ s, (Λ n ∩ S) ∩ ball b (ρ b) : Set ℂ), F a :=
+          ENNReal.tsum_mono_subtype F h1
+      _ ≤ ∑ b ∈ s, ∑' a : ((Λ n ∩ S) ∩ ball b (ρ b) : Set ℂ), F a :=
+          ENNReal.tsum_biUnion_le F s _
+      _ ≤ ∑ b ∈ s, K * (F b + η) := by
+          refine Finset.sum_le_sum fun b hb ↦ ?_
+          calc ∑' a : ((Λ n ∩ S) ∩ ball b (ρ b) : Set ℂ), F a
+              ≤ ∑' _ : ((Λ n ∩ S) ∩ ball b (ρ b) : Set ℂ), (F b + η) :=
+                ENNReal.tsum_le_tsum fun a ↦ hρF b hb a ⟨a.2.1.2, a.2.2⟩
+            _ = ((Λ n ∩ S) ∩ ball b (ρ b)).encard * (F b + η) := ENNReal.tsum_set_const _ _
+            _ ≤ K * (F b + η) := by
+                gcongr
+                have := (encard_le_encard (inter_subset_inter_left (ball b (ρ b))
+                  (inter_subset_left (s := Λ n) (t := S)))).trans (h2 b hb)
+                exact_mod_cast this
+      _ = K * ∑ b ∈ s, (F b + η) := (Finset.mul_sum ..).symm
+  · rw [Finset.sum_add_distrib, Finset.sum_const, nsmul_eq_mul, mul_add]
+    gcongr
 
 /-- The convergence of the sampling sums for uniformly separated sets, when the limit has no point
 in the boundary of the disc `B`. -/

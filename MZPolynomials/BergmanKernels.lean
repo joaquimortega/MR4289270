@@ -57,7 +57,7 @@ theorem norm_bergmanKernelN_self_le (n : ℕ) {z : ℂ} (hz : ‖z‖ ≤ 1) :
   sorry
 
 /-- The Bergman kernel on the diagonal. -/
-theorem norm_bergmanKernel_self {z : ℂ} (hz : ‖z‖ < 1) :
+theorem norm_bergmanKernel_self (z : ℂ) :
     ‖bergmanKernel z z‖ = 1 / (1 - ‖z‖ ^ 2) ^ 2 := by
   sorry
 
@@ -119,15 +119,29 @@ theorem lemma2_2_ii_lower {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : γ < n) {z :
 
 /-! ### Lemma 2.3 -/
 
-/-- **Lemma 2.3 (i)**, corrected: `γ₀ = 3` and the constants `1/5` and `7`; the printed constants
-`1/4` and `9/4` are not right, see `lemma2_3_i_printed_false`. -/
-theorem lemma2_3_i {n : ℕ} (hn : 1 ≤ n) {w z : ℂ} (hw : w ∈ bulk 3 n)
+/-- **Lemma 2.3 (i)**, corrected: `γ₀ = 4`, with the printed lower constant `1/4`, and with `5` in
+place of the printed `9/4`, which is not right for any `γ₀`: see
+`lemma2_3_i_upper_printed_false`. -/
+theorem lemma2_3_i {n : ℕ} (hn : 1 ≤ n) {w z : ℂ} (hw : w ∈ bulk 4 n)
+    (hz : z ∈ ball w ((1 - ‖w‖ ^ 2) / 2)) :
+    1 / (4 * (1 - ‖w‖ ^ 2)) ≤ ‖normKernelN n z w‖ ∧
+      ‖normKernelN n z w‖ ≤ 5 / (1 - ‖w‖ ^ 2) := by
+  sorry
+
+/-- Lemma 2.3 (i) for `γ₀ = 3`, the value of the paper, with other constants. -/
+theorem lemma2_3_i_three {n : ℕ} (hn : 1 ≤ n) {w z : ℂ} (hw : w ∈ bulk 3 n)
     (hz : z ∈ ball w ((1 - ‖w‖ ^ 2) / 2)) :
     1 / (5 * (1 - ‖w‖ ^ 2)) ≤ ‖normKernelN n z w‖ ∧
       ‖normKernelN n z w‖ ≤ 7 / (1 - ‖w‖ ^ 2) := by
   sorry
 
-/-- Lemma 2.3 (i) is false with the printed constant `9/4`, whatever `γ₀` is. -/
+/-- The upper bound of Lemma 2.3 (i) is false with the printed constant `9/4`, whatever `γ₀` is. -/
+theorem lemma2_3_i_upper_printed_false :
+    ¬ ∃ γ₀ : ℝ, 0 < γ₀ ∧ ∀ n : ℕ, 1 ≤ n → ∀ w ∈ bulk γ₀ n, ∀ z ∈ ball w ((1 - ‖w‖ ^ 2) / 2),
+      ‖normKernelN n z w‖ ≤ 9 / (4 * (1 - ‖w‖ ^ 2)) := by
+  sorry
+
+/-- Lemma 2.3 (i) is false as it is printed. -/
 theorem lemma2_3_i_printed_false :
     ¬ ∃ γ₀ : ℝ, 0 < γ₀ ∧ ∀ n : ℕ, 1 ≤ n → ∀ w ∈ bulk γ₀ n, ∀ z ∈ ball w ((1 - ‖w‖ ^ 2) / 2),
       1 / (4 * (1 - ‖w‖ ^ 2)) ≤ ‖normKernelN n z w‖ ∧

@@ -84,14 +84,14 @@ theorem corollary2_1 {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : γ ≤ n) {p : �
   sorry
 
 /-- **Corollary 2.1**, second inequality. -/
-theorem corollary2_1_const {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 * γ < n) :
+theorem corollary2_1_const {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 * γ ≤ n) :
     1 - (1 - γ / n) ^ (2 * n + 2) ≤ 1 - Real.exp (-(4 * γ)) / 4 := by
   sorry
 
 /-- **Corollary 2.1**, last part: for small `γ` the mass near the boundary is small, uniformly in
 the degree. -/
 theorem corollary2_1_small {ε : ℝ} (hε : 0 < ε) :
-    ∃ γ₀ : ℝ, 0 < γ₀ ∧ ∀ γ : ℝ, 0 < γ → γ ≤ γ₀ → ∀ n : ℕ, 1 ≤ n → ∀ p : ℂ[X], p.natDegree ≤ n →
+    ∃ γ₀ : ℝ, 0 < γ₀ ∧ ∀ γ : ℝ, 0 < γ → γ ≤ γ₀ → ∀ (n : ℕ) (p : ℂ[X]), p.natDegree ≤ n →
       (ENNReal.ofReal Real.pi)⁻¹ * ∫⁻ z in annulus γ n, ‖p.eval z‖ₑ ^ 2 ≤
         ENNReal.ofReal ε * bergmanSq fun z ↦ p.eval z := by
   sorry

@@ -23,7 +23,7 @@ open scoped ENNReal NNReal ComplexConjugate Topology
 namespace MZPolynomials
 
 /-- The scale `max (1/n) (1 - |z|)`. -/
-noncomputable def polyScale (n : ℕ) (z : ℂ) : ℝ := max (1 / n) (1 - ‖z‖)
+@[expose] noncomputable def polyScale (n : ℕ) (z : ℂ) : ℝ := max (1 / n) (1 - ‖z‖)
 
 /-- The scale is positive. -/
 theorem polyScale_pos {n : ℕ} (hn : 1 ≤ n) (z : ℂ) : 0 < polyScale n z := by
