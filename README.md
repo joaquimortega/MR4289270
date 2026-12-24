@@ -6,7 +6,7 @@ A Lean 4 / Mathlib formalization of
 
 Page numbers are those of the journal. The formalization was directed by one of the authors.
 
-A Marcinkiewicz–Zygmund family is a sequence of finite sets `Λₙ` such that the norm of every polynomial `p` of degree at most `n` is comparable with the sampling sum `∑_{λ ∈ Λₙ} |p(λ)|² / kₙ(λ, λ)`, with constants that do not depend on `n`. Here `kₙ` is the reproducing kernel of the polynomials. In the Bergman space these families correspond to the sampling sets of the whole space. The Hardy space has no sampling sets, but it has Marcinkiewicz–Zygmund families, which come from those of the circle.
+A Marcinkiewicz–Zygmund family is a sequence of finite sets `Λₙ` such that the square of the norm of every polynomial `p` of degree at most `n` is comparable with the sampling sum `∑_{λ ∈ Λₙ} |p(λ)|² / kₙ(λ, λ)`, with constants that do not depend on `n`. Here `kₙ` is the reproducing kernel of the polynomials. In the Bergman space these families correspond to the sampling sets of the whole space. The Hardy space has no sampling sets, but it has Marcinkiewicz–Zygmund families: one can obtain them from those of the circle.
 
 ## What is proved
 
@@ -41,7 +41,7 @@ Not formalized: the `A^p` version mentioned after Theorem 2.12, the density theo
 - The norm of `H²(𝔻)` is the supremum of the means over the circles of radius `r < 1`. The definition of the paper with boundary values is not enough (`NOTEBOOK.md`, E-12).
 - `IsMZBergman`, `IsMZHardy` and `IsMZTorus` ask for the inequalities for `n ≥ n₀`, as in the paper.
 
-[`NOTEBOOK.md`](NOTEBOOK.md) lists the errors of the paper. The main theorems are correct. The statements that needed a correction are Lemma 2.3 (i), formula (25) and part (iii) of the last example; the proofs of Theorems 2.9 and 2.11 have small gaps, which are repaired.
+[`NOTEBOOK.md`](NOTEBOOK.md) lists the errors of the paper. The main theorems are correct. The statements that needed a correction are Lemma 2.3 (i), formula (25) and part (iii) of the last example; the proofs of Theorems 2.9 and 2.11 have small gaps, which are repaired. Some implicit conditions are made explicit (`δ ≤ 1` in Lemma 2.6, `n ≥ n₀` in Corollary 2.8 and Theorem 2.9), and the definition of `H²(𝔻)` and the sentence on sampling in `H²(𝔻)` in the introduction are corrected. The proof of Corollary 2.8 needs other radii.
 
 **Differences in the proofs.** The proofs follow the paper. The changes, with their reasons, are in `NOTEBOOK.md`.
 

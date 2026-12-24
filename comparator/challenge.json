@@ -5,10 +5,12 @@
   "theorems": [
     "MZPolynomials.bergmanSq_of_hasSum",
     "MZPolynomials.corollary2_1",
+    "MZPolynomials.corollary2_1_const",
     "MZPolynomials.corollary2_1_small",
     "MZPolynomials.lemma2_2_i",
     "MZPolynomials.lemma2_2_ii",
     "MZPolynomials.lemma2_3_i",
+    "MZPolynomials.lemma2_3_i_three",
     "MZPolynomials.lemma2_3_i_upper_printed_false",
     "MZPolynomials.lemma2_3_ii",
     "MZPolynomials.proposition2_4",
