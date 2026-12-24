@@ -247,7 +247,7 @@ theorem corollary2_1 {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : γ ≤ n) {p : �
 /-- **Corollary 2.1**, last part: for small `γ` the mass near the boundary is small, uniformly in
 the degree. -/
 theorem corollary2_1_small {ε : ℝ} (hε : 0 < ε) :
-    ∃ γ₀ : ℝ, 0 < γ₀ ∧ ∀ γ : ℝ, 0 < γ → γ ≤ γ₀ → ∀ n : ℕ, 1 ≤ n → ∀ p : ℂ[X], p.natDegree ≤ n →
+    ∃ γ₀ : ℝ, 0 < γ₀ ∧ ∀ γ : ℝ, 0 < γ → γ ≤ γ₀ → ∀ (n : ℕ) (p : ℂ[X]), p.natDegree ≤ n →
       (ENNReal.ofReal Real.pi)⁻¹ * ∫⁻ z in annulus γ n, ‖p.eval z‖ₑ ^ 2 ≤
         ENNReal.ofReal ε * bergmanSq fun z ↦ p.eval z := by
   sorry
@@ -298,19 +298,19 @@ theorem lemma2_2_ii {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : max γ 3 < n) {z :
     Real.exp (-(4 * γ)) / 4 * n ^ 2 ≤ ‖bergmanKernelN n z z‖ ∧ ‖bergmanKernelN n z z‖ ≤ n ^ 2 := by
   sorry
 
-/-- **Lemma 2.3 (i)**, corrected: `γ₀ = 3` and the constants `1/5` and `7`; the printed constants
-`1/4` and `9/4` are not right, see `lemma2_3_i_printed_false`. -/
-theorem lemma2_3_i {n : ℕ} (hn : 1 ≤ n) {w z : ℂ} (hw : w ∈ bulk 3 n)
+/-- **Lemma 2.3 (i)**, corrected: `γ₀ = 4`, with the printed lower constant `1/4`, and with `5` in
+place of the printed `9/4`, which is not right for any `γ₀`: see
+`lemma2_3_i_upper_printed_false`. -/
+theorem lemma2_3_i {n : ℕ} (hn : 1 ≤ n) {w z : ℂ} (hw : w ∈ bulk 4 n)
     (hz : z ∈ ball w ((1 - ‖w‖ ^ 2) / 2)) :
-    1 / (5 * (1 - ‖w‖ ^ 2)) ≤ ‖normKernelN n z w‖ ∧
-      ‖normKernelN n z w‖ ≤ 7 / (1 - ‖w‖ ^ 2) := by
+    1 / (4 * (1 - ‖w‖ ^ 2)) ≤ ‖normKernelN n z w‖ ∧
+      ‖normKernelN n z w‖ ≤ 5 / (1 - ‖w‖ ^ 2) := by
   sorry
 
-/-- Lemma 2.3 (i) is false with the printed constant `9/4`, whatever `γ₀` is. -/
-theorem lemma2_3_i_printed_false :
+/-- The upper bound of Lemma 2.3 (i) is false with the printed constant `9/4`, whatever `γ₀` is. -/
+theorem lemma2_3_i_upper_printed_false :
     ¬ ∃ γ₀ : ℝ, 0 < γ₀ ∧ ∀ n : ℕ, 1 ≤ n → ∀ w ∈ bulk γ₀ n, ∀ z ∈ ball w ((1 - ‖w‖ ^ 2) / 2),
-      1 / (4 * (1 - ‖w‖ ^ 2)) ≤ ‖normKernelN n z w‖ ∧
-        ‖normKernelN n z w‖ ≤ 9 / (4 * (1 - ‖w‖ ^ 2)) := by
+      ‖normKernelN n z w‖ ≤ 9 / (4 * (1 - ‖w‖ ^ 2)) := by
   sorry
 
 /-- **Lemma 2.3 (ii)**: near the boundary the normalized kernel is comparable with `n` in discs of
@@ -607,7 +607,7 @@ theorem WeaklyConverges.limsup_le {Λ : ℕ → Set ℂ} {L : Set ℂ} (h : Weak
     (hL : ∀ r < 1, (L ∩ closedBall 0 r).Finite) {S : Set ℂ} (hS : IsCompact S)
     (hS1 : S ⊆ ball 0 1) {K : ℕ}
     (hK : ∀ b ∈ L ∩ S, ∃ ε : ℝ, 0 < ε ∧ ∀ᶠ n in atTop, (Λ n ∩ ball b ε).encard ≤ K)
-    {F : ℂ → ℝ≥0∞} (hF : ContinuousOn F (ball 0 1)) (hF1 : ∀ z ∈ ball (0 : ℂ) 1, F z ≠ ∞) :
+    {F : ℂ → ℝ≥0∞} (hF : ContinuousOn F S) :
     limsup (fun n ↦ ∑' a : (Λ n ∩ S : Set ℂ), F a) atTop ≤ K * ∑' a : (L ∩ S : Set ℂ), F a := by
   sorry
 
@@ -707,6 +707,13 @@ theorem hardyKernelN_reproducing {n : ℕ} {p : ℂ[X]} (hp : p.natDegree ≤ n)
     p.eval w = Real.circleAverage (fun z ↦ p.eval z * conj (hardyKernelN n z w)) 0 1 := by
   sorry
 
+/-- `k` is the reproducing kernel (32) of the Hardy space: for a function that is holomorphic in the
+disc the scalar product over the circle of radius `r < 1` is `f (r² w)`, and `r → 1` gives `f w`. -/
+theorem circleAverage_mul_conj_hardyKernel {f : ℂ → ℂ} (hf : DifferentiableOn ℂ f (ball 0 1))
+    {w : ℂ} (hw : ‖w‖ < 1) {r : ℝ} (hr : r ∈ Ico (0 : ℝ) 1) :
+    Real.circleAverage (fun z ↦ f z * conj (hardyKernel z w)) 0 r = f (r ^ 2 * w) := by
+  sorry
+
 /-- **Lemma 3.1**, (34): the kernel of `𝒫ₙ` is comparable with `n` in the annulus `A_{γ/n}`. -/
 theorem lemma3_1 {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 * γ < n) {z : ℂ} (hz : z ∈ wideAnnulus γ n) :
     (1 - Real.exp (-(2 * γ))) / (2 * γ) * n ≤ ‖hardyKernelN n z z‖ ∧
@@ -789,9 +796,9 @@ theorem theorem3_2 {Λ : ℕ → Set ℂ} {γ : ℝ} (hγ : 0 < γ)
 theorem theorem1_2 {L : ℕ → ℕ} {ν : ∀ n, Fin (L n) → ℝ}
     (hν : ∀ n, Function.Injective fun k ↦ Circle.exp (ν n k))
     (h : IsMZTorus fun n ↦ range fun k ↦ (Circle.exp (ν n k) : ℂ)) {γ : ℝ} (hγ : 0 < γ)
-    {ρ : ∀ n, Fin (L n) → ℝ} (hρ : ∀ (n : ℕ) (k : Fin (L n)), 1 - γ / n ≤ ρ n k ∧ ρ n k < 1)
-    (hρ0 : ∀ (n : ℕ) (k : Fin (L n)), 0 ≤ ρ n k) :
-    (∀ n, (range fun k ↦ (ρ n k : ℂ) * Circle.exp (ν n k)) ⊆ annulus γ n) ∧
+    {ρ : ∀ n, Fin (L n) → ℝ}
+    (hρ : ∀ n : ℕ, γ < n → ∀ k : Fin (L n), 1 - γ / n ≤ ρ n k ∧ ρ n k < 1) :
+    (∀ n : ℕ, γ < n → (range fun k ↦ (ρ n k : ℂ) * Circle.exp (ν n k)) ⊆ annulus γ n) ∧
       IsMZHardy fun n ↦ range fun k ↦ (ρ n k : ℂ) * Circle.exp (ν n k) := by
   sorry
 
@@ -843,20 +850,20 @@ namespace MZPolynomials
 
 /-- **Example (i)**: if `0 < αₙ < 1 - γ/n`, the points of the family in the annulus `C_{γ/n}` are
 not a Marcinkiewicz–Zygmund family. -/
-theorem example_i {γ : ℝ} (hγ : 0 < γ) {α : ℕ → ℝ} (hα : ∀ n, 0 < α n)
+theorem example_i {γ : ℝ} {α : ℕ → ℝ} (hα : ∀ n, 0 < α n)
     (hα1 : ∀ᶠ n : ℕ in atTop, α n < 1 - γ / n) :
     ¬ IsMZHardy fun n ↦ exampleSet γ α n ∩ annulus γ n := by
   sorry
 
 /-- **Example (ii)**: the projected family is not a Marcinkiewicz–Zygmund family in `L²(𝕋)`. -/
-theorem example_ii {γ : ℝ} (hγ : 0 < γ) {α : ℕ → ℝ} (hα : ∀ n, 0 < α n) :
+theorem example_ii {γ : ℝ} {α : ℕ → ℝ} (hα : ∀ n, 0 < α n) :
     ¬ IsMZTorus fun n ↦ circleProj '' exampleSet γ α n := by
   sorry
 
 /-- **Example (iii)**, corrected: the family is a Marcinkiewicz–Zygmund family for `𝒫ₙ` in `H²(𝔻)`
-if `αₙ → 0`; in the proof of the paper `αₙ = 1/n²`. -/
-theorem example_iii {γ : ℝ} (hγ : 0 < γ) {α : ℕ → ℝ} (hα : ∀ n, 0 < α n)
-    (hα0 : Tendsto α atTop (𝓝 0)) : IsMZHardy (exampleSet γ α) := by
+if `αₙ → 0`; in the proof of the paper `αₙ = 1/n²`, and `αₙ = 0` for the modified set `Λ'ₙ`. -/
+theorem example_iii {γ : ℝ} (hγ : 0 < γ) {α : ℕ → ℝ} (hα0 : Tendsto α atTop (𝓝 0)) :
+    IsMZHardy (exampleSet γ α) := by
   sorry
 
 /-- The exact condition: the family is a Marcinkiewicz–Zygmund family for `𝒫ₙ` in `H²(𝔻)` if and
@@ -867,12 +874,12 @@ theorem example_iii_iff {γ : ℝ} (hγ : 0 < γ) {α : ℕ → ℝ} (hα : ∀ 
 
 /-- Example (iii) is false as it is printed, with the only condition `0 < αₙ < 1 - γ/n`. -/
 theorem example_iii_printed_false {γ : ℝ} (hγ : 0 < γ) :
-    ∃ α : ℕ → ℝ, (∀ n, 0 < α n) ∧ (∀ᶠ n : ℕ in atTop, α n < 1 - γ / n) ∧
+    ∃ α : ℕ → ℝ, (∀ n, 0 < α n) ∧ (∀ n : ℕ, γ < n → α n < 1 - γ / n) ∧
       ¬ IsMZHardy (exampleSet γ α) := by
   sorry
 
 /-- The weak limit in the disc of the family of the example is `{0}` if `αₙ → 0`. -/
-theorem example_weaklyConverges {γ : ℝ} (hγ : 0 < γ) {α : ℕ → ℝ} (hα : ∀ n, 0 < α n)
+theorem example_weaklyConverges {γ : ℝ} {α : ℕ → ℝ}
     (hα0 : Tendsto α atTop (𝓝 0)) : WeaklyConverges (exampleSet γ α) {0} := by
   sorry
 

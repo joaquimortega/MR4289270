@@ -62,9 +62,9 @@ theorem theorem3_2 {Λ : ℕ → Set ℂ} {γ : ℝ} (hγ : 0 < γ)
 theorem theorem1_2 {L : ℕ → ℕ} {ν : ∀ n, Fin (L n) → ℝ}
     (hν : ∀ n, Function.Injective fun k ↦ Circle.exp (ν n k))
     (h : IsMZTorus fun n ↦ range fun k ↦ (Circle.exp (ν n k) : ℂ)) {γ : ℝ} (hγ : 0 < γ)
-    {ρ : ∀ n, Fin (L n) → ℝ} (hρ : ∀ (n : ℕ) (k : Fin (L n)), 1 - γ / n ≤ ρ n k ∧ ρ n k < 1)
-    (hρ0 : ∀ (n : ℕ) (k : Fin (L n)), 0 ≤ ρ n k) :
-    (∀ n, (range fun k ↦ (ρ n k : ℂ) * Circle.exp (ν n k)) ⊆ annulus γ n) ∧
+    {ρ : ∀ n, Fin (L n) → ℝ}
+    (hρ : ∀ n : ℕ, γ < n → ∀ k : Fin (L n), 1 - γ / n ≤ ρ n k ∧ ρ n k < 1) :
+    (∀ n : ℕ, γ < n → (range fun k ↦ (ρ n k : ℂ) * Circle.exp (ν n k)) ⊆ annulus γ n) ∧
       IsMZHardy fun n ↦ range fun k ↦ (ρ n k : ℂ) * Circle.exp (ν n k) := by
   sorry
 

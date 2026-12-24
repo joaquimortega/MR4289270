@@ -45,14 +45,13 @@ theorem circleProj_movePoint {γ : ℝ} (hγ : 0 < γ) (n : ℕ) {a : ℂ} (ha :
 
 /-- **Lemma 3.3 (iii)** in a pointwise form: `p₁` is smaller at the new points than `p` at the old
 ones, and its norm is comparable with that of `p`. -/
-theorem exists_reflected {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 4 * γ < n) {p : ℂ[X]}
-    (hp : p.natDegree ≤ n) :
+theorem exists_reflected {γ : ℝ} (hγ : 0 < γ) {n : ℕ} {p : ℂ[X]} (hp : p.natDegree ≤ n) :
     ∃ q : ℂ[X], q.natDegree ≤ n ∧
       Real.exp (-(2 * γ / 3)) * Real.circleAverage (fun z ↦ ‖p.eval z‖ ^ 2) 0 1 ≤
         Real.circleAverage (fun z ↦ ‖q.eval z‖ ^ 2) 0 1 ∧
       Real.circleAverage (fun z ↦ ‖q.eval z‖ ^ 2) 0 1 ≤
         Real.circleAverage (fun z ↦ ‖p.eval z‖ ^ 2) 0 1 ∧
-      ∀ a ∈ wideAnnulus γ n, ‖q.eval (movePoint γ n a)‖ ≤ ‖p.eval a‖ := by
+      ∀ a : ℂ, ‖q.eval (movePoint γ n a)‖ ≤ ‖p.eval a‖ := by
   sorry
 
 /-- **Lemma 3.3**. -/

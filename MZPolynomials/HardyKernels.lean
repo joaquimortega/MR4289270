@@ -69,6 +69,13 @@ theorem hardyKernelN_reproducing {n : ℕ} {p : ℂ[X]} (hp : p.natDegree ≤ n)
     p.eval w = Real.circleAverage (fun z ↦ p.eval z * conj (hardyKernelN n z w)) 0 1 := by
   sorry
 
+/-- `k` is the reproducing kernel (32) of the Hardy space: for a function that is holomorphic in the
+disc the scalar product over the circle of radius `r < 1` is `f (r² w)`, and `r → 1` gives `f w`. -/
+theorem circleAverage_mul_conj_hardyKernel {f : ℂ → ℂ} (hf : DifferentiableOn ℂ f (ball 0 1))
+    {w : ℂ} (hw : ‖w‖ < 1) {r : ℝ} (hr : r ∈ Ico (0 : ℝ) 1) :
+    Real.circleAverage (fun z ↦ f z * conj (hardyKernel z w)) 0 r = f (r ^ 2 * w) := by
+  sorry
+
 /-- `kₙ → k` pointwise in the disc. -/
 theorem tendsto_hardyKernelN {z w : ℂ} (hz : ‖z‖ < 1) (hw : ‖w‖ < 1) :
     Tendsto (fun n ↦ hardyKernelN n z w) atTop (𝓝 (hardyKernel z w)) := by

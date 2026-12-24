@@ -51,6 +51,7 @@
     "MZPolynomials.not_isPTSampling_singleton",
     "MZPolynomials.bergmanKernel_reproducing",
     "MZPolynomials.bergmanKernelN_reproducing",
-    "MZPolynomials.hardyKernelN_reproducing"
+    "MZPolynomials.hardyKernelN_reproducing",
+    "MZPolynomials.circleAverage_mul_conj_hardyKernel"
   ]
 }

@@ -8,7 +8,7 @@
     "MZPolynomials.lemma2_2_i",
     "MZPolynomials.lemma2_2_ii",
     "MZPolynomials.lemma2_3_i",
-    "MZPolynomials.lemma2_3_i_printed_false",
+    "MZPolynomials.lemma2_3_i_upper_printed_false",
     "MZPolynomials.lemma2_3_ii",
     "MZPolynomials.proposition2_4",
     "MZPolynomials.lemma2_5",
@@ -50,7 +50,8 @@
     "MZPolynomials.not_isPTSampling_singleton",
     "MZPolynomials.bergmanKernel_reproducing",
     "MZPolynomials.bergmanKernelN_reproducing",
-    "MZPolynomials.hardyKernelN_reproducing"
+    "MZPolynomials.hardyKernelN_reproducing",
+    "MZPolynomials.circleAverage_mul_conj_hardyKernel"
   ],
   "permitted_axioms": [
     "propext",
