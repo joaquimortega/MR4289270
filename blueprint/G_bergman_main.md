@@ -25,3 +25,12 @@ So `(A/2)‖p‖² ≤ c₃^{-1}C∑_L|p|²/k`, (27), with a constant that does 
 **Density.** Let `A₁=4C/(Ac₃)`, so `2‖p‖² ≤ A₁∑_L|p|²/k`. For `f ∈ A²` and `η>0` take `p` with `‖f-p‖² < η`. `‖f‖² ≤ 2‖p‖²+2η ≤ A₁∑_L|p|²/k+2η ≤ 2A₁∑_L|f|²/k + 2A₁B_Lη+2η`; `η→0`.
 **Step 3** of the paper proves the upper bound by weak convergence and Lemma 2.6; the paper says that it also follows from the geometric description, and that is what Step 1 does.
 **Theorem 1.1** is 2.11 and 2.12 with `φ=id`.
+
+## Implementation notes
+The proofs follow the text above. Small technical differences:
+* `weaklyConverges_iff_dist` is proved directly from the Hausdorff distance, not through 1.
+* In 2.12, `C` is the sum of the constants of Proposition 2.7 (ii) (count and partition) plus one;
+  the partition is completed with empty sets. In the radius `r`, `γ' = min γ₁ 1`, so that `r ≥ 0`.
+* The limit `j → ∞` uses `limsup (u + w) ≤ limsup u + limsup w`.
+* New public lemmas in `WeakLimits`: `finite_inter_closedBall_of_encard_le` and
+  `continuousOn_enorm_sq_div_bergmanKernel`.
