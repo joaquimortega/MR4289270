@@ -9,6 +9,7 @@ public import AnalysisToolkit.Complex.LocalEstimates
 public import AnalysisToolkit.Disc.PseudoHyperbolic
 public import AnalysisToolkit.Sequences.Separated
 public import MZPolynomials.BergmanKernels
+public import MZPolynomials.SampleSum
 
 /-!
 # Separation and Carleson-type conditions
@@ -36,6 +37,16 @@ open MeasureTheory Metric Polynomial Set Filter
 open scoped ENNReal NNReal ComplexConjugate Topology
 
 namespace MZPolynomials
+
+/-! ### The bulk and the annulus -/
+
+/-- A set of the unit disc is the union of its parts in the bulk and in the annulus. -/
+theorem inter_bulk_union_inter_annulus (γ : ℝ) (n : ℕ) {Λ : Set ℂ} (hΛ : Λ ⊆ ball 0 1) :
+    Λ ∩ bulk γ n ∪ Λ ∩ annulus γ n = Λ := by
+  refine Subset.antisymm (union_subset inter_subset_left inter_subset_left) fun x hx ↦ ?_
+  rcases lt_or_ge ‖x‖ (1 - γ / (n : ℝ)) with hx' | hx'
+  · exact Or.inl ⟨hx, hx'⟩
+  · exact Or.inr ⟨hx, hx', mem_ball_zero_iff.1 (hΛ hx)⟩
 
 /-! ### The pseudohyperbolic distance -/
 
@@ -261,10 +272,6 @@ theorem exists_separated_partition {Λ : Set ℂ} (hΛ : Λ ⊆ ball 0 1) {C : �
         | succ j => exact hdis fun e ↦ hij (congrArg Fin.succ e)
 
 /-! ### Estimates for holomorphic functions and polynomials -/
-
-/-- The kernel of `𝒫ₙ` is positive on the diagonal. -/
-theorem norm_bergmanKernelN_self_pos (n : ℕ) (z : ℂ) : 0 < ‖bergmanKernelN n z z‖ :=
-  one_pos.trans_le (one_le_norm_bergmanKernelN_self n z)
 
 /-- The submean value inequality for `|g|²` on a disc, `g` holomorphic, in terms of the extended
 norm. -/

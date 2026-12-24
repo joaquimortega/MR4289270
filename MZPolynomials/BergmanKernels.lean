@@ -6,7 +6,6 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import MZPolynomials.BergmanNorm
-public import MZPolynomials.SampleSum
 import AnalysisToolkit.Complex.LocalEstimates
 import AnalysisToolkit.Complex.Polar
 
@@ -352,6 +351,10 @@ theorem one_le_norm_bergmanKernelN_self (n : ℕ) (z : ℂ) : 1 ≤ ‖bergmanKe
   rw [norm_bergmanKernelN_self]
   refine le_trans (by simp) (Finset.single_le_sum (fun k _ ↦ by positivity)
     (Finset.mem_range.2 n.succ_pos))
+
+/-- The kernel of `𝒫ₙ` is positive on the diagonal. -/
+theorem norm_bergmanKernelN_self_pos (n : ℕ) (z : ℂ) : 0 < ‖bergmanKernelN n z z‖ :=
+  one_pos.trans_le (one_le_norm_bergmanKernelN_self n z)
 
 /-- In the closed unit disc the kernel of `𝒫ₙ` is at most `(n+1)(n+2)/2`. -/
 theorem norm_bergmanKernelN_self_le (n : ℕ) {z : ℂ} (hz : ‖z‖ ≤ 1) :

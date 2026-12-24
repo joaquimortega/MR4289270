@@ -244,6 +244,11 @@ theorem corollary2_1 {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : γ ≤ n) {p : �
       ENNReal.ofReal (1 - (1 - γ / n) ^ (2 * n + 2)) * bergmanSq fun z ↦ p.eval z := by
   sorry
 
+/-- **Corollary 2.1**, second inequality. -/
+theorem corollary2_1_const {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 * γ ≤ n) :
+    1 - (1 - γ / n) ^ (2 * n + 2) ≤ 1 - Real.exp (-(4 * γ)) / 4 := by
+  sorry
+
 /-- **Corollary 2.1**, last part: for small `γ` the mass near the boundary is small, uniformly in
 the degree. -/
 theorem corollary2_1_small {ε : ℝ} (hε : 0 < ε) :
@@ -305,6 +310,13 @@ theorem lemma2_3_i {n : ℕ} (hn : 1 ≤ n) {w z : ℂ} (hw : w ∈ bulk 4 n)
     (hz : z ∈ ball w ((1 - ‖w‖ ^ 2) / 2)) :
     1 / (4 * (1 - ‖w‖ ^ 2)) ≤ ‖normKernelN n z w‖ ∧
       ‖normKernelN n z w‖ ≤ 5 / (1 - ‖w‖ ^ 2) := by
+  sorry
+
+/-- Lemma 2.3 (i) for `γ₀ = 3`, the value of the paper, with other constants. -/
+theorem lemma2_3_i_three {n : ℕ} (hn : 1 ≤ n) {w z : ℂ} (hw : w ∈ bulk 3 n)
+    (hz : z ∈ ball w ((1 - ‖w‖ ^ 2) / 2)) :
+    1 / (5 * (1 - ‖w‖ ^ 2)) ≤ ‖normKernelN n z w‖ ∧
+      ‖normKernelN n z w‖ ≤ 7 / (1 - ‖w‖ ^ 2) := by
   sorry
 
 /-- The upper bound of Lemma 2.3 (i) is false with the printed constant `9/4`, whatever `γ₀` is. -/
@@ -624,7 +636,8 @@ theorem WeaklyConverges.tendsto_sampleSum {Λ : ℕ → Set ℂ} {L : Set ℂ} (
 /-- The convergence of the sampling sums is false, even for sets with one point, if the limit has a
 point in the boundary of the disc `B`. -/
 theorem tendsto_sampleSum_printed_false :
-    ∃ (Λ : ℕ → Set ℂ) (L : Set ℂ), (∀ n, Λ n ⊆ ball 0 1) ∧ (∀ n, (Λ n).Subsingleton) ∧
+    ∃ (Λ : ℕ → Set ℂ) (L : Set ℂ), (∀ n, Λ n ⊆ ball 0 1) ∧ L ⊆ ball 0 1 ∧
+      (∀ n, (Λ n).Subsingleton) ∧
       WeaklyConverges Λ L ∧ ¬ Tendsto (fun n ↦ sampleSum bergmanKernel
         (Λ n ∩ closedBall 0 (1 / 2)) fun _ ↦ 1) atTop
         (𝓝 (sampleSum bergmanKernel (L ∩ closedBall 0 (1 / 2)) fun _ ↦ 1)) := by
@@ -633,8 +646,8 @@ theorem tendsto_sampleSum_printed_false :
 /-- (25) is false: there may be no multiplicities `m(λ)` for which the sums converge, although the
 limit has no point in the boundary of `B`. (The sum over a subsequence may converge.) -/
 theorem eq25_printed_false :
-    ∃ (Λ : ℕ → Set ℂ) (L : Set ℂ), (∀ n, Λ n ⊆ ball 0 1) ∧ (∀ n, (Λ n).encard ≤ 2) ∧
-      WeaklyConverges Λ L ∧ L ∩ sphere 0 (1 / 2) = ∅ ∧ ¬ ∃ s : ℝ≥0∞,
+    ∃ (Λ : ℕ → Set ℂ) (L : Set ℂ), (∀ n, Λ n ⊆ ball 0 1) ∧ L ⊆ ball 0 1 ∧
+      (∀ n, (Λ n).encard ≤ 2) ∧ WeaklyConverges Λ L ∧ L ∩ sphere 0 (1 / 2) = ∅ ∧ ¬ ∃ s : ℝ≥0∞,
         Tendsto (fun n ↦ sampleSum bergmanKernel (Λ n ∩ closedBall 0 (1 / 2)) fun _ ↦ 1) atTop
           (𝓝 s) := by
   sorry

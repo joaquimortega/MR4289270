@@ -255,14 +255,6 @@ private theorem encard_separated_bulk_le {n : ℕ} (hn1 : 1 ≤ n) {Γ : Set ℂ
   rw [h66, ENNReal.mul_le_mul_iff_left (by simp [Real.pi_pos]) ENNReal.ofReal_ne_top] at h
   exact ENat.toENNReal_le.1 (by simpa using h)
 
-/-- A set of the unit disc is the union of its parts in the bulk and in the annulus. -/
-private lemma inter_bulk_union_inter_annulus (γ : ℝ) (n : ℕ) {Λ : Set ℂ} (hΛ : Λ ⊆ ball 0 1) :
-    Λ ∩ bulk γ n ∪ Λ ∩ annulus γ n = Λ := by
-  refine Subset.antisymm (union_subset inter_subset_left inter_subset_left) fun x hx ↦ ?_
-  rcases lt_or_ge ‖x‖ (1 - γ / (n : ℝ)) with hx' | hx'
-  · exact Or.inl ⟨hx, hx'⟩
-  · exact Or.inr ⟨hx, hx', mem_ball_zero_iff.1 (hΛ hx)⟩
-
 /-- **Proposition 2.7 (i)**: the number of points in the annulus `C_{γ/n}` is at most `C n`. -/
 theorem proposition2_7_i {γ : ℝ} (hγ : 0 < γ) (B : ℝ) :
     ∃ C : ℝ, 0 < C ∧ ∀ n : ℕ, 1 ≤ n → ∀ Λ : Set ℂ, Λ ⊆ ball 0 1 → UpperMZAt B n Λ →

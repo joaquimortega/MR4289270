@@ -96,10 +96,8 @@ theorem theorem2_11 {Λ : Set ℂ} (h : IsSamplingBergman Λ) :
       congr 2
       field_simp
       ring
-    have hcover : Λ' ⊆ (Λ' ∩ bulk γ n) ∪ (Λ' ∩ annulus γ n) := fun a ha ↦ by
-      rcases lt_or_ge ‖a‖ (1 - γ / n) with h | h
-      · exact Or.inl ⟨ha, h⟩
-      · exact Or.inr ⟨ha, h, mem_ball_zero_iff.1 (hΛ'1 ha)⟩
+    have hcover : Λ' ⊆ (Λ' ∩ bulk γ n) ∪ (Λ' ∩ annulus γ n) :=
+      (inter_bulk_union_inter_annulus γ n hΛ'1).ge
     have htot : ENNReal.ofReal A' * bergmanSq f ≤
         sampleSum bergmanKernel (Λ' ∩ bulk γ n) f + ENNReal.ofReal (A' / 2) * bergmanSq f :=
       (hS' f hf).1.trans <| (sampleSum_mono hcover).trans <|
