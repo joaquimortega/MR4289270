@@ -6,7 +6,7 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import AnalysisToolkit.Complex.LocalEstimates
-public import AnalysisToolkit.Disc.Area
+public import AnalysisToolkit.Disc.PseudoHyperbolic
 public import AnalysisToolkit.Sequences.Separated
 public import MZPolynomials.BergmanKernels
 
@@ -15,6 +15,11 @@ public import MZPolynomials.BergmanKernels
 
 Section 2.3 of the paper, first part: the pseudohyperbolic distance and separated sets, Lemma 2.6,
 and the characterization of the sets with the upper sampling inequality, Proposition 2.4.
+
+The file also has the facts that the other files of Section 2 share: symmetry of the distance,
+positivity of the kernel on the diagonal, the submean value inequality for `‖g‖ₑ²`, the covering of
+a bounded set of the plane by a bounded number of small discs, and the estimate
+`∫_{B(0, 1 + 1/n)} |p|² ≤ e⁴ ∫_𝔻 |p|²` for `p ∈ 𝒫ₙ`.
 
 ## Implementation notes
 
@@ -38,7 +43,11 @@ namespace MZPolynomials
 theorem pseudoDist_eq (z w : ℂ) : pseudoDist z w = TauCeti.pseudoHyperbolicExpr z w := by
   rw [pseudoDist, TauCeti.pseudoHyperbolicExpr_def, mul_comm]
 
-/-- The first inclusion of (16). -/
+/-- The pseudohyperbolic distance is symmetric. -/
+theorem pseudoDist_comm (z w : ℂ) : pseudoDist z w = pseudoDist w z := by
+  rw [pseudoDist_eq, pseudoDist_eq, TauCeti.pseudoHyperbolicExpr_comm]
+
+/-- The first inclusion of (16): `B(w, ρ (1 - |w|²)/(1 + ρ)) ⊆ Δ(w, ρ)`. -/
 theorem ball_subset_hypDisc {w : ℂ} (hw : ‖w‖ < 1) {ρ : ℝ} (hρ : 0 < ρ) (hρ1 : ρ < 1) :
     ball w (ρ / (1 + ρ) * (1 - ‖w‖ ^ 2)) ⊆ hypDisc w ρ := by
   intro z hz
@@ -69,7 +78,8 @@ theorem ball_subset_hypDisc {w : ℂ} (hw : ‖w‖ < 1) {ρ : ℝ} (hρ : 0 < �
   rw [pseudoDist, norm_div, div_lt_iff₀ hpos]
   exact hlt
 
-/-- The second inclusion of (16). It holds for all `ρ < 1`, not only for `ρ < 1/2`. -/
+/-- The second inclusion of (16): `Δ(w, ρ) ⊆ B(w, ρ (1 - |w|²)/(1 - ρ))`. It holds for all `ρ < 1`,
+not only for `ρ < 1/2`. -/
 theorem hypDisc_subset_ball {w : ℂ} (hw : ‖w‖ < 1) {ρ : ℝ} (hρ1 : ρ < 1) :
     hypDisc w ρ ⊆ ball w (ρ / (1 - ρ) * (1 - ‖w‖ ^ 2)) := by
   rintro z ⟨hz, hzρ⟩
@@ -88,9 +98,7 @@ lemma le_pseudoDist_of_mul_min_le {a b : ℂ} (ha : ‖a‖ < 1) (hb : ‖b‖ <
     {ε : ℝ} (hε : 0 < ε) (h : ε * min (1 - ‖a‖) (1 - ‖b‖) ≤ ‖a - b‖) :
     ε / (2 + ε) ≤ pseudoDist a b := by
   wlog hle : 1 - ‖a‖ ≤ 1 - ‖b‖ generalizing a b with H
-  · have hsymm : pseudoDist a b = pseudoDist b a := by
-      rw [pseudoDist_eq, pseudoDist_eq, TauCeti.pseudoHyperbolicExpr_comm]
-    rw [hsymm]
+  · rw [pseudoDist_comm]
     refine H hb ha hab.symm ?_ (le_of_not_ge hle)
     rwa [min_comm, norm_sub_rev]
   rw [min_eq_left hle] at h
@@ -162,6 +170,32 @@ theorem IsDeltaSeparated.mono {δ : ℝ} {Λ Λ' : Set ℂ} (h : IsDeltaSeparate
     IsDeltaSeparated δ Λ' := by
   exact Set.PairwiseDisjoint.subset h hΛ
 
+/-- A `δ`-separated set of the unit disc, `δ > 0`, is countable. -/
+theorem IsDeltaSeparated.countable {δ : ℝ} {Λ : Set ℂ} (h : IsDeltaSeparated δ Λ) (hδ : 0 < δ)
+    (hΛ : Λ ⊆ ball 0 1) : Λ.Countable :=
+  Set.PairwiseDisjoint.countable_of_isOpen h (fun _ _ ↦ isOpen_ball) fun _ ha ↦
+    nonempty_ball.2 (mul_pos hδ (sub_pos.2 (mem_ball_zero_iff.1 (hΛ ha))))
+
+/-- A subset of a disc of radius `r` in `ℂ` is covered by at most `(2r/δ + 1)²` discs of radius
+`δ` centred at its points. -/
+theorem exists_subset_encard_le_cover_ball {T : Set ℂ} {δ r : ℝ} (hδ : 0 < δ) {z : ℂ}
+    (hT : T ⊆ ball z r) :
+    ∃ S ⊆ T, S.encard ≤ (⌊(2 * r / δ + 1) ^ 2⌋₊ : ℕ∞) ∧ T ⊆ ⋃ s ∈ S, ball s δ := by
+  obtain ⟨S, hST, hsep, hcov⟩ := AnalysisToolkit.exists_subset_separated_cover (Γ := T) (d := dist)
+    (fun a _ b _ ↦ dist_comm a b) (fun a _ ↦ dist_self a) hδ
+  refine ⟨S, hST, ?_, fun x hx ↦ ?_⟩
+  · have h := AnalysisToolkit.encard_inter_ball_le (Γ := S) hδ hsep z r
+    rw [inter_eq_left.2 (hST.trans hT), Complex.finrank_real_complex] at h
+    have hfin : S.Finite := by
+      rw [← Set.encard_lt_top_iff, ← ENat.toENNReal_lt]
+      exact h.trans_lt (by simp)
+    rw [← hfin.cast_ncard_eq, ENat.toENNReal_coe, ← ENNReal.ofReal_natCast,
+      ENNReal.ofReal_le_ofReal_iff (sq_nonneg _)] at h
+    rw [← hfin.cast_ncard_eq]
+    exact_mod_cast Nat.le_floor h
+  · obtain ⟨y, hy, hxy⟩ := hcov x hx
+    exact mem_biUnion hy hxy
+
 /-- A set with a bounded number of points in the discs `B(w, (1 - |w|)/2)` centred at its points is
 a disjoint union of a bounded number of separated sets, with the separation constant `1/5`. This is
 the pigeonhole argument of [4, Section 2.11, Lemma 16]. -/
@@ -226,9 +260,50 @@ theorem exists_separated_partition {Λ : Set ℂ} (hΛ : Λ ⊆ ball 0 1) {C : �
         | zero => exact disjoint_sdiff_left.mono_left (hsub i)
         | succ j => exact hdis fun e ↦ hij (congrArg Fin.succ e)
 
+/-! ### Estimates for holomorphic functions and polynomials -/
+
+/-- The kernel of `𝒫ₙ` is positive on the diagonal. -/
+theorem norm_bergmanKernelN_self_pos (n : ℕ) (z : ℂ) : 0 < ‖bergmanKernelN n z z‖ :=
+  one_pos.trans_le (one_le_norm_bergmanKernelN_self n z)
+
+/-- The submean value inequality for `|g|²` on a disc, `g` holomorphic, in terms of the extended
+norm. -/
+theorem pi_mul_sq_mul_enorm_sq_le_setLIntegral_ball {g : ℂ → ℂ} {a : ℂ} {r : ℝ} (hr : 0 < r)
+    (hg : DifferentiableOn ℂ g (ball a r)) :
+    ENNReal.ofReal (Real.pi * r ^ 2) * ‖g a‖ₑ ^ 2 ≤ ∫⁻ z in ball a r, ‖g z‖ₑ ^ 2 := by
+  have h := AnalysisToolkit.ofReal_pi_mul_sq_mul_norm_sq_le_setLIntegral_ball hr hg
+  simpa only [ENNReal.ofReal_mul (show (0 : ℝ) ≤ Real.pi * r ^ 2 by positivity),
+    ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm] using h
+
+/-- The integral of `|p|²`, `p ∈ 𝒫ₙ`, over the disc `B(0, 1 + 1/n)` is at most `e⁴` times the
+integral over the unit disc. -/
+theorem setLIntegral_ball_one_add_inv_le {p : ℂ[X]} {n : ℕ} (hn : 1 ≤ n) (hp : p.natDegree ≤ n) :
+    ∫⁻ w in ball (0 : ℂ) (1 + 1 / n), ‖p.eval w‖ₑ ^ 2 ≤
+      ENNReal.ofReal (Real.exp 4) * ∫⁻ w in ball (0 : ℂ) 1, ‖p.eval w‖ₑ ^ 2 := by
+  have hn' : (1 : ℝ) ≤ n := by exact_mod_cast hn
+  have h := setLIntegral_ball_le_pow_mul_bergmanSq hp (ρ := 1 + 1 / n)
+    (le_add_of_nonneg_right (by positivity))
+  unfold bergmanSq at h
+  rw [mul_left_comm] at h
+  have hπ0 : (ENNReal.ofReal Real.pi)⁻¹ ≠ 0 := ENNReal.inv_ne_zero.2 ENNReal.ofReal_ne_top
+  have hπ : (ENNReal.ofReal Real.pi)⁻¹ ≠ ∞ :=
+    ENNReal.inv_ne_top.2 (ENNReal.ofReal_pos.2 Real.pi_pos).ne'
+  rw [ENNReal.mul_le_mul_iff_right hπ0 hπ] at h
+  refine h.trans (mul_le_mul_left (ENNReal.ofReal_le_ofReal ?_) _)
+  have h1 : 1 + 1 / (n : ℝ) ≤ Real.exp (1 / n) := by
+    rw [add_comm]; exact Real.add_one_le_exp _
+  refine (pow_le_pow_left₀ (by positivity) h1 _).trans ?_
+  rw [← Real.exp_natCast_mul, Real.exp_le_exp]
+  have h2 : (1 : ℝ) / n ≤ 1 := (div_le_one (by positivity)).2 hn'
+  have h3 : ((2 * n + 2 : ℕ) : ℝ) * (1 / n) = 2 + 2 * (1 / n) := by
+    have : (n : ℝ) ≠ 0 := by positivity
+    push_cast; field_simp
+  rw [h3]; linarith
+
 /-! ### Lemma 2.6 -/
 
-/-- Inequality (18): the submean value property in the disc `B(a, δ (1 - |a|))`. -/
+/-- Inequality (18): `|f(a)|² / k(a, a)` is at most `4/(πδ²)` times the integral of `|f|²` over the
+disc `B(a, δ (1 - |a|))`. -/
 theorem enorm_sq_div_bergmanKernel_le {δ : ℝ} (hδ : 0 < δ) (hδ1 : δ ≤ 1) {f : ℂ → ℂ}
     (hf : DifferentiableOn ℂ f (ball 0 1)) {a : ℂ} (ha : ‖a‖ < 1) :
     ‖f a‖ₑ ^ 2 / ‖bergmanKernel a a‖ₑ ≤
@@ -238,13 +313,12 @@ theorem enorm_sq_div_bergmanKernel_le {δ : ℝ} (hδ : 0 < δ) (hδ1 : δ ≤ 1
     refine ball_subset_ball' ?_
     rw [dist_zero_right]
     nlinarith
-  have h1 := AnalysisToolkit.ofReal_pi_mul_sq_mul_norm_sq_le_setLIntegral_ball hr (hf.mono hsub)
-  simp only [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm] at h1
+  have h1 := pi_mul_sq_mul_enorm_sq_le_setLIntegral_ball hr (hf.mono hsub)
   have hA : 0 < 1 - ‖a‖ ^ 2 := by nlinarith [norm_nonneg a]
   refine le_trans ?_ (mul_le_mul_right h1 _)
   rw [← ofReal_norm (f a), ← ofReal_norm (bergmanKernel a a), norm_bergmanKernel_self,
     ← ENNReal.ofReal_pow (norm_nonneg _), ← ENNReal.ofReal_div_of_pos (by positivity),
-    ← ENNReal.ofReal_mul (by positivity)]
+    ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity)]
   refine ENNReal.ofReal_le_ofReal ?_
   have h2 : 1 - ‖a‖ ^ 2 ≤ 2 * (1 - ‖a‖) := by nlinarith [sq_nonneg (1 - ‖a‖)]
   have h3 : (1 - ‖a‖ ^ 2) ^ 2 ≤ 4 * (1 - ‖a‖) ^ 2 := by
@@ -264,9 +338,7 @@ theorem lemma2_6_radius {δ : ℝ} (hδ : 0 < δ) (hδ1 : δ ≤ 1) {Λ : Set �
   have hΓΛ : Γ ⊆ Λ := inter_subset_left
   have hdisj : Γ.PairwiseDisjoint fun a ↦ ball a (δ * (1 - ‖a‖)) :=
     Set.PairwiseDisjoint.subset h hΓΛ
-  have hcount : Γ.Countable :=
-    hdisj.countable_of_isOpen (fun _ _ ↦ isOpen_ball) fun a ha ↦
-      nonempty_ball.2 (mul_pos hδ (sub_pos.2 (mem_ball_zero_iff.1 (hΛ (hΓΛ ha)))))
+  have hcount : Γ.Countable := (h.mono hΓΛ).countable hδ (hΓΛ.trans hΛ)
   calc sampleSum bergmanKernel Γ f
       ≤ ∑' a : Γ, ENNReal.ofReal (4 / (Real.pi * δ ^ 2)) *
           ∫⁻ z in ball (a : ℂ) (δ * (1 - ‖(a : ℂ)‖)), ‖f z‖ₑ ^ 2 :=
@@ -403,12 +475,10 @@ theorem proposition2_4 {Λ : Set ℂ} (hΛ : Λ ⊆ ball 0 1) :
     ⟨1 / 2, by norm_num, by norm_num, h _ (by norm_num) (by norm_num)⟩
   tfae_have 3 → 2 := by
     rintro ⟨ρ, hρ, -, M, hM⟩
-    have hsymm : ∀ a b : ℂ, pseudoDist a b = pseudoDist b a := fun a b ↦ by
-      rw [pseudoDist_eq, pseudoDist_eq, TauCeti.pseudoHyperbolicExpr_comm]
     refine AnalysisToolkit.isFiniteUnionSeparatedFor_of_encard_le (d := pseudoDist) (N := M)
-      (fun a _ b _ ↦ hsymm a b) (fun a _ ↦ by simp [pseudoDist]) hρ fun z hz ↦ ?_
+      (fun a _ b _ ↦ pseudoDist_comm a b) (fun a _ ↦ by simp [pseudoDist]) hρ fun z hz ↦ ?_
     refine (encard_le_encard fun a ha ↦ ?_).trans (hM z (hΛ hz))
-    exact ⟨ha.1, mem_ball_zero_iff.1 (hΛ ha.1), hsymm z a ▸ ha.2⟩
+    exact ⟨ha.1, mem_ball_zero_iff.1 (hΛ ha.1), pseudoDist_comm z a ▸ ha.2⟩
   tfae_have 2 → 1 := by
     rintro ⟨N, Λs, hd, rfl⟩
     have hsub : ∀ i, Λs i ⊆ ball 0 1 := fun i ↦ (subset_iUnion Λs i).trans hΛ

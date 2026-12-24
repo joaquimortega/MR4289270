@@ -20,4 +20,6 @@ The arXiv TeX has, as comments, a sketch of the proof of the authors. Necessity 
 ## Implementation notes
 - The proofs follow items 1-9. The area bound of item 8 and item 6 are private lemmas (`le_volume_ball_inter_unitBall`, `norm_sub_le_of_bergmanLength_lt`); item 9 is split into one lemma for each direction, with constants independent of the degree.
 - In item 9 (⇒) the radius `r` is chosen with `e^{r/a} - 1 = c₀/2`, `c₀ = min(c, 1/2)`.
-- In `exists_bergmanDisc_subset` the condition `z ∈ 𝔻` is not used (the estimate of item 6 only needs that the curve is in `𝔻`).
+- Item 3: the covering of `B(z,1/n) ∩ 𝔻` is `exists_subset_encard_le_cover_ball`, and the estimate on `B(0,1+1/n)` in item 1 is `setLIntegral_ball_one_add_inv_le` (both in `Separation.lean`).
+- `exists_bergmanDisc_subset` is stated for all `z ∈ ℂ`. The choice of the radius in items 8 and 9 is the private lemma `exists_bergmanDisc_subset_ball`: for each `c₀ > 0` there is `r > 0` with `D_n(z,r) ⊆ B(z,c₀ω(z)) ∩ 𝔻`.
+- New public lemma `polyScale_le_add_norm_sub`: `ω(z) ≤ ω(w) + |z-w|`.

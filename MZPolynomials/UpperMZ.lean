@@ -5,6 +5,7 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
+public import AnalysisToolkit.Disc.Area
 public import MZPolynomials.Separation
 
 /-!
@@ -16,12 +17,17 @@ only depend on `γ` and on the upper bound `B`; the statements are for one set `
 
 ## Implementation notes
 
+* The estimates near the boundary and in the bulk count points with one test polynomial (a monomial
+  or a normalized kernel). The sufficiency of the conditions splits `Λ` into its parts in the bulk
+  (Lemma 2.2 (i) and the Bessel inequality of Lemma 2.6) and in the annulus (submean value
+  inequality and bounded overlap of the discs `B(λ, 1/n)`).
 * For the finitely many small degrees, which the paper does not mention, the bound
   `#Λ ≤ B (n + 1)` of `encard_le_mul_of_upperMZAt` is used.
 * Corollary 2.8 follows the proof of the paper with the radius `1/5` in place of `1/3`
-  (NOTEBOOK: with `1/3` the inclusion `Δ(z, 1/3) ⊆ B(z, (1 - |z|)/2)` is not true).
+  (with `1/3` the inclusion `Δ(z, 1/3) ⊆ B(z, (1 - |z|)/2)` is not true, see E-07 in
+  `NOTEBOOK.md`).
 * In the proof of Theorem 2.9, (ii) ⇒ (i), the discs `B(λ, 1/n)` are contained in `B(0, 1 + 1/n)`,
-  not in the unit disc as the paper says (NOTEBOOK).
+  not in the unit disc as the paper says (see E-05 in `NOTEBOOK.md`).
 -/
 
 public section
@@ -62,8 +68,7 @@ theorem encard_le_mul_of_upperMZAt {B : ℝ} {n : ℕ} {Λ : Set ℂ} (h : Upper
   have hsum : ∀ a : ℂ, ∑ k ∈ Finset.range (n + 1),
       ‖(e k).eval a‖ₑ ^ 2 / ‖bergmanKernelN n a a‖ₑ = 1 := by
     intro a
-    have hK : 0 < ‖bergmanKernelN n a a‖ :=
-      one_pos.trans_le (one_le_norm_bergmanKernelN_self n a)
+    have hK := norm_bergmanKernelN_self_pos n a
     simp only [div_eq_mul_inv, ← Finset.sum_mul, heval]
     rw [← ENNReal.ofReal_sum_of_nonneg fun k _ ↦ by positivity, ← norm_bergmanKernelN_self,
       ofReal_norm]
@@ -100,8 +105,7 @@ private theorem encard_le_of_forall_le {B c N : ℝ} {n : ℕ} {Λ S : Set ℂ} 
   have h1 : ENNReal.ofReal c * (S.encard : ℝ≥0∞) ≤
       sampleSum (bergmanKernelN n) S (fun z ↦ p.eval z) := by
     refine mul_encard_le_sampleSum fun a ha ↦ ?_
-    have hK : 0 < ‖bergmanKernelN n a a‖ :=
-      one_pos.trans_le (one_le_norm_bergmanKernelN_self n a)
+    have hK := norm_bergmanKernelN_self_pos n a
     rw [← ofReal_norm, ← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _),
       ← ENNReal.ofReal_div_of_pos hK]
     exact ENNReal.ofReal_le_ofReal (hterm a ha)
@@ -111,6 +115,21 @@ private theorem encard_le_of_forall_le {B c N : ℝ} {n : ℕ} {Λ S : Set ℂ} 
     ENNReal.le_div_iff_mul_le (Or.inl (by simpa using hc)) (Or.inl ENNReal.ofReal_ne_top),
     mul_comm]
   exact h2
+
+/-- Counting by the normalized kernel at `z`: if `|κₙ(a, z)| ≥ m` and `Kₙ(a, a) ≤ M` on a part `S`
+of `Λ`, then `#S ≤ B M / m²`. -/
+private theorem encard_le_of_le_norm_normKernelN {B m M : ℝ} {n : ℕ} {Λ S : Set ℂ}
+    (h : UpperMZAt B n Λ) (hS : S ⊆ Λ) (z : ℂ) (hm : 0 < m) (hM : 0 < M)
+    (hterm : ∀ a ∈ S, m ≤ ‖normKernelN n a z‖ ∧ ‖bergmanKernelN n a a‖ ≤ M) :
+    (S.encard : ℝ≥0∞) ≤ ENNReal.ofReal (B * M / m ^ 2) := by
+  obtain ⟨p, hp, hpe⟩ := exists_polynomial_eq_normKernelN n z
+  have hnorm : bergmanSq (fun x ↦ p.eval x) = ENNReal.ofReal 1 := by
+    simp only [hpe, bergmanSq_normKernelN, ENNReal.ofReal_one]
+  refine (encard_le_of_forall_le h hS hp (c := m ^ 2 / M) (by positivity) zero_le_one hnorm
+    fun a ha ↦ ?_).trans_eq (by rw [mul_one, div_div_eq_mul_div])
+  rw [hpe a]
+  exact div_le_div₀ (sq_nonneg _) (pow_le_pow_left₀ hm.le (hterm a ha).1 2)
+    (norm_bergmanKernelN_self_pos n a) (hterm a ha).2
 
 /-- A bound for the number of points in `[0, ∞]` gives finiteness and a bound for `ncard`. -/
 private theorem finite_and_ncard_le {S : Set ℂ} {M : ℝ} (hM : 0 ≤ M)
@@ -147,25 +166,6 @@ private theorem encard_le_of_subset_biUnion {T S : Set ℂ} {F : ℂ → Set ℂ
     _ ≤ (M * C : ℕ) := by
         rw [Finset.sum_const, nsmul_eq_mul, Nat.cast_mul]
         gcongr
-
-/-- A subset of a disc of radius `r` in `ℂ` is covered by at most `(2r/δ + 1)²` discs of radius
-`δ` centred at its points. -/
-private theorem exists_net {T : Set ℂ} {δ r : ℝ} (hδ : 0 < δ) {z : ℂ} (hT : T ⊆ ball z r) :
-    ∃ S ⊆ T, S.encard ≤ (⌊(2 * r / δ + 1) ^ 2⌋₊ : ℕ∞) ∧ T ⊆ ⋃ s ∈ S, ball s δ := by
-  obtain ⟨S, hST, hsep, hcov⟩ := AnalysisToolkit.exists_subset_separated_cover (Γ := T) (d := dist)
-    (fun a _ b _ ↦ dist_comm a b) (fun a _ ↦ dist_self a) hδ
-  refine ⟨S, hST, ?_, fun x hx ↦ ?_⟩
-  · have h := AnalysisToolkit.encard_inter_ball_le (Γ := S) hδ hsep z r
-    rw [inter_eq_left.2 (hST.trans hT), Complex.finrank_real_complex] at h
-    have hfin : S.Finite := by
-      rw [← Set.encard_lt_top_iff, ← ENat.toENNReal_lt]
-      exact h.trans_lt (by simp)
-    rw [← hfin.cast_ncard_eq, ENat.toENNReal_coe, ← ENNReal.ofReal_natCast,
-      ENNReal.ofReal_le_ofReal_iff (sq_nonneg _)] at h
-    rw [← hfin.cast_ncard_eq]
-    exact_mod_cast Nat.le_floor h
-  · obtain ⟨y, hy, hxy⟩ := hcov x hx
-    exact mem_biUnion hy hxy
 
 /-- The disc `B(0, ρ)`, `ρ = 1 - 3/(2n)`, has hyperbolic area at most `2πn/3`. -/
 private theorem hyperbolicArea_ball_le {n : ℕ} (hn : 3 < n) :
@@ -255,6 +255,14 @@ private theorem encard_separated_bulk_le {n : ℕ} (hn1 : 1 ≤ n) {Γ : Set ℂ
   rw [h66, ENNReal.mul_le_mul_iff_left (by simp [Real.pi_pos]) ENNReal.ofReal_ne_top] at h
   exact ENat.toENNReal_le.1 (by simpa using h)
 
+/-- A set of the unit disc is the union of its parts in the bulk and in the annulus. -/
+private lemma inter_bulk_union_inter_annulus (γ : ℝ) (n : ℕ) {Λ : Set ℂ} (hΛ : Λ ⊆ ball 0 1) :
+    Λ ∩ bulk γ n ∪ Λ ∩ annulus γ n = Λ := by
+  refine Subset.antisymm (union_subset inter_subset_left inter_subset_left) fun x hx ↦ ?_
+  rcases lt_or_ge ‖x‖ (1 - γ / (n : ℝ)) with hx' | hx'
+  · exact Or.inl ⟨hx, hx'⟩
+  · exact Or.inr ⟨hx, hx', mem_ball_zero_iff.1 (hΛ hx)⟩
+
 /-- **Proposition 2.7 (i)**: the number of points in the annulus `C_{γ/n}` is at most `C n`. -/
 theorem proposition2_7_i {γ : ℝ} (hγ : 0 < γ) (B : ℝ) :
     ∃ C : ℝ, 0 < C ∧ ∀ n : ℕ, 1 ≤ n → ∀ Λ : Set ℂ, Λ ⊆ ball 0 1 → UpperMZAt B n Λ →
@@ -285,8 +293,7 @@ theorem proposition2_7_i {γ : ℝ} (hγ : 0 < γ) (B : ℝ) :
   have hterm : ∀ a ∈ Λ ∩ annulus γ n, Real.exp (-(4 * γ)) / (3 * n ^ 2) ≤
       ‖(X ^ n : ℂ[X]).eval a‖ ^ 2 / ‖bergmanKernelN n a a‖ := by
     intro a ha
-    have hK : 0 < ‖bergmanKernelN n a a‖ :=
-      one_pos.trans_le (one_le_norm_bergmanKernelN_self n a)
+    have hK := norm_bergmanKernelN_self_pos n a
     have ha1 : ‖a‖ ≤ 1 := (mem_ball_zero_iff.1 (hΛ ha.1)).le
     have hK3 : ‖bergmanKernelN n a a‖ ≤ 3 * n ^ 2 :=
       (norm_bergmanKernelN_self_le n ha1).trans (by nlinarith)
@@ -322,43 +329,33 @@ theorem proposition2_7_ii (B : ℝ) :
     ∃ C : ℕ, ∀ n : ℕ, 1 ≤ n → ∀ Λ : Set ℂ, Λ ⊆ ball 0 1 → UpperMZAt B n Λ →
       ∀ z ∈ bulk 3 n, (Λ ∩ ball z ((1 - ‖z‖) / 2)).encard ≤ C := by
   refine ⟨⌈400 * B⌉₊, fun n hn Λ hΛ h z hz ↦ encard_le_ceil ?_⟩
-  obtain ⟨p, hp, hpe⟩ := exists_polynomial_eq_normKernelN n z
-  have hnorm : bergmanSq (fun x ↦ p.eval x) = ENNReal.ofReal 1 := by
-    simp only [hpe, bergmanSq_normKernelN, ENNReal.ofReal_one]
-  have hterm : ∀ a ∈ Λ ∩ ball z ((1 - ‖z‖) / 2), (1 / 400 : ℝ) ≤
-      ‖p.eval a‖ ^ 2 / ‖bergmanKernelN n a a‖ := by
+  have hz1 : ‖z‖ < 1 := (show ‖z‖ < 1 - 3 / (n : ℝ) from hz).trans_le
+    (sub_le_self _ (by positivity))
+  have : 0 < 1 - ‖z‖ := by linarith
+  have hsq : 1 - ‖z‖ ≤ 1 - ‖z‖ ^ 2 := by nlinarith [norm_nonneg z]
+  have hterm : ∀ a ∈ Λ ∩ ball z ((1 - ‖z‖) / 2),
+      1 / (10 * (1 - ‖z‖)) ≤ ‖normKernelN n a z‖ ∧
+        ‖bergmanKernelN n a a‖ ≤ 4 / (1 - ‖z‖) ^ 2 := by
     intro a ha
-    have hz1 : ‖z‖ < 1 := (show ‖z‖ < 1 - 3 / (n : ℝ) from hz).trans_le
-      (sub_le_self _ (by positivity))
     have ha1 : ‖a‖ < 1 := mem_ball_zero_iff.1 (hΛ ha.1)
     have haz : ‖a - z‖ < (1 - ‖z‖) / 2 := by
       simpa only [mem_ball, dist_eq_norm] using ha.2
-    have hsq : 1 - ‖z‖ ≤ 1 - ‖z‖ ^ 2 := by nlinarith [norm_nonneg z]
     have h1 := (lemma2_3_i_three hn hz (z := a) (ball_subset_ball (by linarith) ha.2)).1
-    have : 0 < 1 - ‖z‖ := by linarith
-    have h2 : 1 / (10 * (1 - ‖z‖)) ≤ ‖p.eval a‖ := by
-      rw [hpe]
-      refine le_trans (one_div_le_one_div_of_le (by nlinarith [norm_nonneg z]) ?_) h1
-      nlinarith [norm_nonneg z]
+    refine ⟨le_trans (one_div_le_one_div_of_le (by linarith) ?_) h1, ?_⟩
+    · nlinarith [norm_nonneg z]
     have h3 : (1 - ‖z‖) / 2 ≤ 1 - ‖a‖ ^ 2 := by
       have h4 := norm_le_norm_add_norm_sub' a z
       nlinarith [norm_nonneg a]
-    have hK : 0 < ‖bergmanKernelN n a a‖ :=
-      one_pos.trans_le (one_le_norm_bergmanKernelN_self n a)
-    have hK4 : ‖bergmanKernelN n a a‖ ≤ 4 / (1 - ‖z‖) ^ 2 := by
-      refine (norm_bergmanKernelN_self_le_bergmanKernel n ha1).trans ?_
-      rw [norm_bergmanKernel_self]
-      have h5 := pow_le_pow_left₀ (by linarith) h3 2
-      refine (one_div_le_one_div_of_le (by positivity) h5).trans_eq ?_
-      field_simp
-      ring
-    have h6 := pow_le_pow_left₀ (by positivity) h2 2
-    refine le_trans (le_of_eq ?_) (div_le_div₀ (sq_nonneg _) h6 hK hK4)
+    refine (norm_bergmanKernelN_self_le_bergmanKernel n ha1).trans ?_
+    rw [norm_bergmanKernel_self]
+    refine (one_div_le_one_div_of_le (by positivity)
+      (pow_le_pow_left₀ (by linarith) h3 2)).trans_eq ?_
     field_simp
     ring
-  refine (encard_le_of_forall_le h inter_subset_left hp (by norm_num) zero_le_one hnorm
+  refine (encard_le_of_le_norm_normKernelN h inter_subset_left z (by positivity) (by positivity)
     hterm).trans_eq ?_
   congr 1
+  field_simp
   ring
 
 /-- **Proposition 2.7 (ii)**, consequence: the points in the bulk are a disjoint union of a bounded
@@ -388,25 +385,15 @@ theorem proposition2_7_iii {γ : ℝ} (hγ : 0 < γ) (B : ℝ) :
       exact zero_le
     · exact ENNReal.ofReal_le_ofReal
         (le_max_of_le_right (mul_le_mul_of_nonneg_left (by linarith) hB))
-  obtain ⟨p, hp, hpe⟩ := exists_polynomial_eq_normKernelN n z
-  have hnorm : bergmanSq (fun x ↦ p.eval x) = ENNReal.ofReal 1 := by
-    simp only [hpe, bergmanSq_normKernelN, ENNReal.ofReal_one]
   have : (0 : ℝ) < n := by exact_mod_cast hn
-  have hterm : ∀ a ∈ Λ ∩ ball z (ε / n), 1 / (3 * K ^ 2) ≤
-      ‖p.eval a‖ ^ 2 / ‖bergmanKernelN n a a‖ := by
+  have hterm : ∀ a ∈ Λ ∩ ball z (ε / n),
+      (n : ℝ) / K ≤ ‖normKernelN n a z‖ ∧ ‖bergmanKernelN n a a‖ ≤ 3 * n ^ 2 := by
     intro a ha
-    have hKa : 0 < ‖bergmanKernelN n a a‖ :=
-      one_pos.trans_le (one_le_norm_bergmanKernelN_self n a)
     have ha1 : ‖a‖ ≤ 1 := (mem_ball_zero_iff.1 (hΛ ha.1)).le
     have hn1 : (1 : ℝ) ≤ n := by exact_mod_cast hn
-    have hK3 : ‖bergmanKernelN n a a‖ ≤ 3 * n ^ 2 :=
-      (norm_bergmanKernelN_self_le n ha1).trans (by nlinarith)
-    have h1 : (n : ℝ) / K ≤ ‖p.eval a‖ := by
-      rw [hpe]; exact (hlem n hγn z hz a ha.2).1
-    have h2 := pow_le_pow_left₀ (by positivity) h1 2
-    refine le_trans (le_of_eq ?_) (div_le_div₀ (sq_nonneg _) h2 hKa hK3)
-    field_simp
-  refine (encard_le_of_forall_le h inter_subset_left hp (by positivity) zero_le_one hnorm
+    exact ⟨(hlem n hγn z hz a ha.2).1,
+      (norm_bergmanKernelN_self_le n ha1).trans (by nlinarith)⟩
+  refine (encard_le_of_le_norm_normKernelN h inter_subset_left z (by positivity) (by positivity)
     hterm).trans (ENNReal.ofReal_le_ofReal (le_max_of_le_left (le_of_eq ?_)))
   field_simp
 
@@ -420,7 +407,7 @@ theorem corollary2_8 (B : ℝ) :
   obtain ⟨hfin, hcard⟩ := h1 n hn Λ hΛ h
   obtain ⟨Γ, hΓ, hsep, hcov⟩ := AnalysisToolkit.exists_subset_separated_cover (Γ := bulk 3 n)
     (d := pseudoDist)
-    (fun a _ b _ ↦ by rw [pseudoDist_eq, pseudoDist_eq, TauCeti.pseudoHyperbolicExpr_comm])
+    (fun a _ b _ ↦ pseudoDist_comm a b)
     (fun a _ ↦ by simp [pseudoDist]) (δ := 1 / 5) (by norm_num)
   have hsub : Λ ∩ bulk 3 n ⊆ ⋃ y ∈ Γ, Λ ∩ ball y ((1 - ‖y‖) / 2) := by
     intro x hx
@@ -440,10 +427,7 @@ theorem corollary2_8 (B : ℝ) :
     rw [← hbfin.cast_ncard_eq] at hbulk
     exact_mod_cast hbulk
   have hunion : Λ = Λ ∩ annulus 3 n ∪ Λ ∩ bulk 3 n := by
-    refine Subset.antisymm (fun x hx ↦ ?_) (union_subset inter_subset_left inter_subset_left)
-    rcases lt_or_ge ‖x‖ (1 - 3 / (n : ℝ)) with hx' | hx'
-    · exact Or.inr ⟨hx, hx'⟩
-    · exact Or.inl ⟨hx, hx', mem_ball_zero_iff.1 (hΛ hx)⟩
+    rw [union_comm, inter_bulk_union_inter_annulus 3 n hΛ]
   have h4 : Λ.ncard ≤ (Λ ∩ annulus 3 n).ncard + 66 * n * C := by
     conv_lhs => rw [hunion]
     exact (ncard_union_le _ _).trans (Nat.add_le_add_left hbcard _)
@@ -464,7 +448,8 @@ theorem theorem2_9_necessity {γ : ℝ} (hγ : 3 ≤ γ) (B : ℝ) :
       (show ‖w‖ < 1 - γ / (n : ℝ) from hw).trans_le (by gcongr)
     exact (h1 n hn Λ hΛ h w hw3).trans (by exact_mod_cast le_max_left _ _)
   have : (0 : ℝ) < n := by exact_mod_cast hn
-  obtain ⟨S, hST, hScard, hcov⟩ := exists_net (T := Λ ∩ ball w (1 / n)) (δ := ε / n)
+  obtain ⟨S, hST, hScard, hcov⟩ := exists_subset_encard_le_cover_ball (T := Λ ∩ ball w (1 / n))
+    (δ := ε / n)
     (by positivity) inter_subset_right
   have hM' : ⌊(2 * (1 / (n : ℝ)) / (ε / n) + 1) ^ 2⌋₊ = M := by
     rw [hM]; congr 3; field_simp
@@ -544,7 +529,8 @@ private theorem encard_overlap_le {γ : ℝ} {n : ℕ} (hn : 1 ≤ n) {Λ : Set 
     have h3 : 2 / (n : ℝ) = 1 / n + 1 / n := by ring
     rw [mem_ball, h3]
     exact (dist_triangle a z a₀).trans_lt (add_lt_add h1 h2)
-  obtain ⟨S, hST, hScard, hcov⟩ := exists_net (δ := 1 / n) (by positivity) hT
+  obtain ⟨S, hST, hScard, hcov⟩ := exists_subset_encard_le_cover_ball (δ := 1 / n)
+    (by positivity) hT
   have hM : ⌊(2 * (2 / (n : ℝ)) / (1 / n) + 1) ^ 2⌋₊ = 25 := by
     have : 2 * (2 / (n : ℝ)) / (1 / n) = 4 := by field_simp; ring
     rw [this]
@@ -598,7 +584,7 @@ private theorem sampleSum_annulus_le {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 1
         bergmanSq fun z ↦ p.eval z := by
   set c : ℝ := min (Real.exp (-(4 * γ)) / 4) (1 / γ ^ 2) with hc
   have hc0 : 0 < c := lt_min (by positivity) (by positivity)
-  have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
+  have : (0 : ℝ) < n := by exact_mod_cast hn
   have hfin := finite_inter_annulus hn h21
   set s := hfin.toFinset
   have hs : (s : Set ℂ) = Λ ∩ annulus γ n := hfin.coe_toFinset
@@ -608,16 +594,15 @@ private theorem sampleSum_annulus_le {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 1
       ENNReal.ofReal (1 / (Real.pi * c)) * ∫⁻ z in ball a (1 / n), F z := by
     intro a ha
     have ha' : a ∈ Λ ∩ annulus γ n := hfin.mem_toFinset.1 ha
-    have hK : 0 < ‖bergmanKernelN n a a‖ :=
-      one_pos.trans_le (one_le_norm_bergmanKernelN_self n a)
+    have hK := norm_bergmanKernelN_self_pos n a
     have hKc := min_mul_sq_le_norm_bergmanKernelN hγ ha'.2
-    have hsub := AnalysisToolkit.ofReal_pi_mul_sq_mul_norm_sq_le_setLIntegral_ball
+    have hsub := pi_mul_sq_mul_enorm_sq_le_setLIntegral_ball
       (a := a) (r := 1 / n) (g := fun z ↦ p.eval z) (by positivity)
       p.differentiable.differentiableOn
-    simp only [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm] at hsub
     refine le_trans ?_ (mul_le_mul_right hsub _)
     rw [← ofReal_norm, ← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _),
-      ← ENNReal.ofReal_div_of_pos hK, ← ENNReal.ofReal_mul (by positivity)]
+      ← ENNReal.ofReal_div_of_pos hK, ← ENNReal.ofReal_mul (by positivity),
+      ← ENNReal.ofReal_mul (by positivity)]
     refine ENNReal.ofReal_le_ofReal ?_
     refine (div_le_div_of_nonneg_left (sq_nonneg _) (by positivity) hKc).trans_eq ?_
     rw [← hc]
@@ -628,19 +613,9 @@ private theorem sampleSum_annulus_le {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 1
     exact Finset.tsum_subtype s fun a ↦ ‖p.eval a‖ₑ ^ 2 / ‖bergmanKernelN n a a‖ₑ
   have hint : ∫⁻ z in ball (0 : ℂ) (1 + 1 / n), F z ≤
       ENNReal.ofReal (Real.pi * Real.exp 4) * bergmanSq fun z ↦ p.eval z := by
-    have h1 := setLIntegral_ball_le_pow_mul_bergmanSq hp (ρ := 1 + 1 / n)
-      (le_add_of_nonneg_right (by positivity))
-    rw [ENNReal.inv_mul_le_iff (by simp [Real.pi_pos]) ENNReal.ofReal_ne_top, ← mul_assoc,
-      ← ENNReal.ofReal_mul Real.pi_pos.le] at h1
-    refine h1.trans (mul_le_mul_left (ENNReal.ofReal_le_ofReal ?_) _)
-    refine mul_le_mul_of_nonneg_left ?_ Real.pi_pos.le
-    have h2 : 1 + 1 / (n : ℝ) ≤ Real.exp (1 / n) := by
-      rw [add_comm]; exact Real.add_one_le_exp _
-    refine (pow_le_pow_left₀ (by positivity) h2 _).trans ?_
-    rw [← Real.exp_natCast_mul, Real.exp_le_exp, mul_one_div, div_le_iff₀ hn0]
-    have : (1 : ℝ) ≤ n := by exact_mod_cast hn
-    push_cast
-    linarith
+    refine (setLIntegral_ball_one_add_inv_le hn hp).trans_eq ?_
+    rw [bergmanSq, ENNReal.ofReal_mul Real.pi_pos.le, mul_mul_mul_comm,
+      ENNReal.mul_inv_cancel (ENNReal.ofReal_pos.2 Real.pi_pos).ne' ENNReal.ofReal_ne_top, one_mul]
   rw [hsum]
   refine (Finset.sum_le_sum hterm).trans ?_
   rw [← Finset.mul_sum]
@@ -668,11 +643,7 @@ theorem theorem2_9_sufficiency {γ : ℝ} (hγ : 0 < γ) (C : ℕ) :
   refine ⟨B₁ + B₂ + 1, by positivity, fun n hn Λ hΛ h20 h21 p hp ↦ ?_⟩
   have hbulk := sampleSum_bulk_le hγ hn hΛ h20 p
   have hann := sampleSum_annulus_le hγ hn h21 hp
-  have hunion : Λ = Λ ∩ bulk γ n ∪ Λ ∩ annulus γ n := by
-    refine Subset.antisymm (fun x hx ↦ ?_) (union_subset inter_subset_left inter_subset_left)
-    rcases lt_or_ge ‖x‖ (1 - γ / (n : ℝ)) with hx' | hx'
-    · exact Or.inl ⟨hx, hx'⟩
-    · exact Or.inr ⟨hx, hx', mem_ball_zero_iff.1 (hΛ hx)⟩
+  have hunion := (inter_bulk_union_inter_annulus γ n hΛ).symm
   have hsplit : sampleSum (bergmanKernelN n) Λ (fun z ↦ p.eval z) ≤
       sampleSum (bergmanKernelN n) (Λ ∩ bulk γ n) (fun z ↦ p.eval z) +
         sampleSum (bergmanKernelN n) (Λ ∩ annulus γ n) (fun z ↦ p.eval z) :=
@@ -699,25 +670,17 @@ theorem theorem2_9 {Λ : ℕ → Set ℂ} (hΛ : ∀ n, Λ n ⊆ ball 0 1) :
     have h' := h n ((le_max_left _ _).trans hn)
     exact hsuff n ((le_max_right _ _).trans hn) (Λ n) (hΛ n) h'.1 h'.2
 
-/-- Any `n + 1` points give a sampling inequality for `𝒫ₙ`, with constants that depend on the points
-(introduction of the paper). -/
-theorem exists_sampling_of_card_lt {n : ℕ} {s : Finset ℂ} (hs : n < s.card) :
-    ∃ A B : ℝ, 0 < A ∧ 0 < B ∧ ∀ p : ℂ[X], p.natDegree ≤ n →
-      ENNReal.ofReal A * bergmanSq (fun z ↦ p.eval z) ≤
-          sampleSum (bergmanKernelN n) s (fun z ↦ p.eval z) ∧
-        sampleSum (bergmanKernelN n) s (fun z ↦ p.eval z) ≤
-          ENNReal.ofReal B * bergmanSq fun z ↦ p.eval z := by
+/-- With more than `n` nodes, the coefficients of a polynomial of degree at most `n` are bounded by
+a multiple of its values at the nodes. -/
+private lemma exists_norm_coeff_le_of_card_lt {n : ℕ} {s : Finset ℂ} (hs : n < s.card) :
+    ∃ K : ℝ≥0, ∀ p : ℂ[X], p.natDegree ≤ n → ∀ R : ℝ, 0 ≤ R → (∀ a ∈ s, ‖p.eval a‖ ≤ R) →
+      ∀ k ≤ n, ‖p.coeff k‖ ≤ K * R := by
   set L : (Fin (n + 1) → ℂ) →ₗ[ℂ] (s → ℂ) :=
     LinearMap.pi fun a ↦ ∑ i : Fin (n + 1), ((a : ℂ) ^ (i : ℕ)) • LinearMap.proj i with hL
   have hLapp : ∀ (c : Fin (n + 1) → ℂ) (a : s),
       L c a = ∑ i : Fin (n + 1), (a : ℂ) ^ (i : ℕ) * c i := by
     intro c a
     simp [hL]
-  have hcoeff : ∀ p : ℂ[X], p.natDegree ≤ n → ∀ a : s,
-      L (fun i ↦ p.coeff i) a = p.eval (a : ℂ) := by
-    intro p hp a
-    rw [hLapp, eval_eq_sum_range' (Nat.lt_succ_of_le hp), ← Fin.sum_univ_eq_sum_range]
-    exact Finset.sum_congr rfl fun i _ ↦ mul_comm _ _
   have hker : LinearMap.ker L = ⊥ := by
     refine LinearMap.ker_eq_bot'.2 fun c hc ↦ ?_
     set q : ℂ[X] := ∑ i : Fin (n + 1), Polynomial.C (c i) * X ^ (i : ℕ) with hq
@@ -736,12 +699,33 @@ theorem exists_sampling_of_card_lt {n : ℕ} {s : Finset ℂ} (hs : n < s.card) 
         Finset.mem_univ, ite_true]
     rw [← h2, hq0, coeff_zero, Pi.zero_apply]
   obtain ⟨K, -, hK⟩ := L.exists_antilipschitzWith hker
+  refine ⟨K, fun p hp R hR h k hk ↦ ?_⟩
+  set c : Fin (n + 1) → ℂ := fun i ↦ p.coeff i
+  have hLc : ‖L c‖ ≤ R := by
+    refine (pi_norm_le_iff_of_nonneg hR).2 fun a ↦ ?_
+    have e : L c a = p.eval (a : ℂ) := by
+      rw [hLapp, eval_eq_sum_range' (Nat.lt_succ_of_le hp), ← Fin.sum_univ_eq_sum_range]
+      exact Finset.sum_congr rfl fun i _ ↦ mul_comm _ _
+    exact e ▸ h a a.property
+  have hcK : ‖c‖ ≤ K * ‖L c‖ := by
+    simpa only [dist_zero_right, map_zero] using hK.le_mul_dist c 0
+  exact (norm_le_pi_norm c ⟨k, Nat.lt_succ_of_le hk⟩).trans
+    (hcK.trans (mul_le_mul_of_nonneg_left hLc K.coe_nonneg))
+
+/-- Any `n + 1` points give a sampling inequality for `𝒫ₙ`, with constants that depend on the points
+(introduction of the paper). -/
+theorem exists_sampling_of_card_lt {n : ℕ} {s : Finset ℂ} (hs : n < s.card) :
+    ∃ A B : ℝ, 0 < A ∧ 0 < B ∧ ∀ p : ℂ[X], p.natDegree ≤ n →
+      ENNReal.ofReal A * bergmanSq (fun z ↦ p.eval z) ≤
+          sampleSum (bergmanKernelN n) s (fun z ↦ p.eval z) ∧
+        sampleSum (bergmanKernelN n) s (fun z ↦ p.eval z) ≤
+          ENNReal.ofReal B * bergmanSq fun z ↦ p.eval z := by
+  obtain ⟨K, hK⟩ := exists_norm_coeff_le_of_card_lt hs
   set M : ℝ := ∑ a ∈ s, ‖bergmanKernelN n a a‖
   set D : ℝ := (n + 1) * (K : ℝ) ^ 2 * M + 1 with hD
   have hM0 : 0 ≤ M := Finset.sum_nonneg fun _ _ ↦ norm_nonneg _
   have hD0 : 0 < D := by positivity
-  have hKpos : ∀ a : ℂ, 0 < ‖bergmanKernelN n a a‖ := fun a ↦
-    one_pos.trans_le (one_le_norm_bergmanKernelN_self n a)
+  have hKpos : ∀ a : ℂ, 0 < ‖bergmanKernelN n a a‖ := norm_bergmanKernelN_self_pos n
   have hs0 : (0 : ℝ) < s.card := by exact_mod_cast (Nat.zero_le n).trans_lt hs
   refine ⟨D⁻¹, s.card, inv_pos.2 hD0, hs0, fun p hp ↦ ⟨?_, ?_⟩⟩
   swap
@@ -752,40 +736,31 @@ theorem exists_sampling_of_card_lt {n : ℕ} {s : Finset ℂ} (hs : n < s.card) 
       CompleteLattice.summable).trans_eq ?_
     rw [ENNReal.tsum_set_const, encard_coe_eq_coe_finsetCard, ENNReal.ofReal_natCast,
       ENat.toENNReal_coe]
-  set c : Fin (n + 1) → ℂ := fun i ↦ p.coeff i
   set S : ℝ := ∑ a ∈ s, ‖p.eval a‖ ^ 2 / ‖bergmanKernelN n a a‖
   have hS0 : 0 ≤ S := Finset.sum_nonneg fun a _ ↦ by positivity
-  have hLc : ‖L c‖ ^ 2 ≤ M * S := by
-    have h1 : ‖L c‖ ≤ √(M * S) := by
-      refine (pi_norm_le_iff_of_nonneg (Real.sqrt_nonneg _)).2 fun a ↦ ?_
-      refine Real.le_sqrt_of_sq_le ?_
-      rw [hcoeff p hp a]
-      have h2 : ‖p.eval (a : ℂ)‖ ^ 2 / ‖bergmanKernelN n a a‖ ≤ S :=
-        Finset.single_le_sum (f := fun a ↦ ‖p.eval a‖ ^ 2 / ‖bergmanKernelN n a a‖)
-          (fun a _ ↦ by positivity) a.property
-      have h3 : ‖bergmanKernelN n a a‖ ≤ M :=
-        Finset.single_le_sum (f := fun a ↦ ‖bergmanKernelN n a a‖) (fun a _ ↦ norm_nonneg _)
-          a.property
-      rw [div_le_iff₀ (hKpos _), mul_comm] at h2
-      exact h2.trans (mul_le_mul_of_nonneg_right h3 hS0)
-    refine (pow_le_pow_left₀ (norm_nonneg _) h1 2).trans_eq ?_
-    rw [Real.sq_sqrt (mul_nonneg hM0 hS0)]
-  have hcK : ‖c‖ ≤ K * ‖L c‖ := by
-    simpa only [dist_zero_right, map_zero] using hK.le_mul_dist c 0
+  have hval : ∀ a ∈ s, ‖p.eval a‖ ≤ √(M * S) := by
+    intro a ha
+    refine Real.le_sqrt_of_sq_le ?_
+    have h2 : ‖p.eval a‖ ^ 2 / ‖bergmanKernelN n a a‖ ≤ S :=
+      Finset.single_le_sum (f := fun a ↦ ‖p.eval a‖ ^ 2 / ‖bergmanKernelN n a a‖)
+        (fun a _ ↦ by positivity) ha
+    have h3 : ‖bergmanKernelN n a a‖ ≤ M :=
+      Finset.single_le_sum (f := fun a ↦ ‖bergmanKernelN n a a‖) (fun a _ ↦ norm_nonneg _) ha
+    rw [div_le_iff₀ (hKpos _), mul_comm] at h2
+    exact h2.trans (mul_le_mul_of_nonneg_right h3 hS0)
+  have hcoeff := hK p hp _ (Real.sqrt_nonneg _) hval
   have hnorm : ∑ k ∈ Finset.range (p.natDegree + 1), ‖p.coeff k‖ ^ 2 / (k + 1) ≤ D * S := by
     have h1 : ∑ k ∈ Finset.range (p.natDegree + 1), ‖p.coeff k‖ ^ 2 / (k + 1) ≤
-        ∑ _k ∈ Finset.range (n + 1), ‖c‖ ^ 2 := by
+        ∑ _k ∈ Finset.range (n + 1), (K : ℝ) ^ 2 * (M * S) := by
       refine (Finset.sum_le_sum fun k hk ↦ ?_).trans (Finset.sum_le_sum_of_subset_of_nonneg
-        (Finset.range_mono (Nat.succ_le_succ hp)) fun _ _ _ ↦ sq_nonneg _)
-      have hk' : k < n + 1 := (Finset.mem_range.1 hk).trans_le (Nat.succ_le_succ hp)
+        (Finset.range_mono (Nat.succ_le_succ hp)) fun _ _ _ ↦
+          mul_nonneg (sq_nonneg _) (mul_nonneg hM0 hS0))
+      have hk' : k ≤ n := (Nat.lt_succ_iff.1 (Finset.mem_range.1 hk)).trans hp
       refine (div_le_self (sq_nonneg _) (le_add_of_nonneg_left (Nat.cast_nonneg k))).trans ?_
-      exact pow_le_pow_left₀ (norm_nonneg _) (norm_le_pi_norm c ⟨k, hk'⟩) 2
+      refine (pow_le_pow_left₀ (norm_nonneg _) (hcoeff k hk') 2).trans_eq ?_
+      rw [mul_pow, Real.sq_sqrt (mul_nonneg hM0 hS0)]
     rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul, Nat.cast_add_one] at h1
-    have h2 : ‖c‖ ^ 2 ≤ (K : ℝ) ^ 2 * (M * S) := by
-      refine (pow_le_pow_left₀ (norm_nonneg _) hcK 2).trans ?_
-      rw [mul_pow]
-      exact mul_le_mul_of_nonneg_left hLc (sq_nonneg _)
-    refine h1.trans ((mul_le_mul_of_nonneg_left h2 (by positivity)).trans ?_)
+    refine h1.trans ?_
     rw [hD]
     nlinarith
   rw [sampleSum_coe_finset s (fun a _ ↦ norm_pos_iff.1 (hKpos a)), bergmanSq_eval,

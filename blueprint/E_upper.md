@@ -14,3 +14,8 @@
    All the discs are in `B(0,1+1/n)`, not in `𝔻` as the paper says; `∫_{B(0,1+1/n)}|p|² ≤ (1+1/n)^{2n+2}π‖p‖² ≤ e⁴π‖p‖²` (module B). Sum: `sampleSum_union_le`, `𝔻 = B_{1-γ/n} ∪ C_{γ/n}`.
 8. **Theorem 2.9**: 6 with `γ=3`, 7, and `n₀` replaced by `max n₀ 1`.
 9. `exists_sampling_of_card_lt`: upper bound: `enorm_eval_sq_le` gives `B = #s`. Lower: if `p ∈ 𝒫ₙ` vanishes on `s` then `p=0` (`Polynomial.eq_zero_of_natDegree_lt_card_of_eval_eq_zero'`). On `Fin (n+1) → ℂ` (coefficients) the two quadratic forms are continuous, homogeneous, and the sampling sum is positive on the unit sphere, compact; or: an injective linear map between finite-dimensional spaces is antilipschitz (`LinearMap.exists_antilipschitzWith`).
+
+## Implementation notes
+- Items 2 and 3 use one private lemma, `encard_le_of_le_norm_normKernelN`: `|κ_n(λ,z)| ≥ m` and `K_n(λ) ≤ M` on `S ⊆ Λ` give `#S ≤ B M/m²`.
+- The covering argument of items 6 and 7 is `exists_subset_encard_le_cover_ball` (`Separation.lean`); the estimate on `B(0,1+1/n)` is `setLIntegral_ball_one_add_inv_le` (same file).
+- Item 9: the lower bound goes through `exists_norm_coeff_le_of_card_lt`: the coefficients of `p ∈ 𝒫ₙ` are bounded by `K max_s |p|` (antilipschitz injective linear map).

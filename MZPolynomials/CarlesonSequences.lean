@@ -5,7 +5,6 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import AnalysisToolkit.Sequences.Carleson
 public import MZPolynomials.Separation
 
 /-!
@@ -13,6 +12,12 @@ public import MZPolynomials.Separation
 
 Theorem 2.10 of the paper, whose proof is omitted there. The natural scale at the point `z` for the
 polynomials of degree `n` is `max (1/n) (1 - |z|)`.
+
+A measure satisfies the Carleson inequality for `𝒫ₙ` if and only if it gives mass at most `C ω²` to
+the discs `B(z, c ω)`, `ω` the scale at `z`. Sufficiency integrates the submean value inequality and
+uses Tonelli's theorem; necessity tests with the normalized kernels and with the constant `1`.
+Theorem 2.10 follows by comparing these discs with those of the bulk and of the annulus. The file
+ends with the form of the upper Marcinkiewicz–Zygmund inequality as a Carleson inequality, (22).
 -/
 
 public section
@@ -40,33 +45,14 @@ theorem abs_polyScale_sub_le (n : ℕ) (z w : ℂ) : |polyScale n z - polyScale 
   rw [sub_sub_sub_cancel_left, norm_sub_rev]
   exact abs_norm_sub_norm_le _ _
 
+/-- The scale grows at most by the distance. -/
+theorem polyScale_le_add_norm_sub (n : ℕ) (z w : ℂ) :
+    polyScale n z ≤ polyScale n w + ‖z - w‖ := by
+  linarith [(le_abs_self _).trans (abs_polyScale_sub_le n z w)]
+
 /-- The scale is at least `1/n`. -/
 private lemma one_div_le_polyScale (n : ℕ) (z : ℂ) : 1 / (n : ℝ) ≤ polyScale n z :=
   le_max_left _ _
-
-/-- The integral on a slightly larger disc is controlled by the integral on the unit disc. -/
-private lemma setLIntegral_ball_one_add_le {p : ℂ[X]} {n : ℕ} (hn : 1 ≤ n) (hp : p.natDegree ≤ n) :
-    ∫⁻ w in ball (0 : ℂ) (1 + 1 / n), ‖p.eval w‖ₑ ^ 2 ≤
-      ENNReal.ofReal (Real.exp 4) * ∫⁻ w in ball (0 : ℂ) 1, ‖p.eval w‖ₑ ^ 2 := by
-  have hn' : (1 : ℝ) ≤ n := by exact_mod_cast hn
-  have h := setLIntegral_ball_le_pow_mul_bergmanSq hp (ρ := 1 + 1 / n)
-    (le_add_of_nonneg_right (by positivity))
-  unfold bergmanSq at h
-  rw [mul_left_comm] at h
-  have hπ0 : (ENNReal.ofReal Real.pi)⁻¹ ≠ 0 := ENNReal.inv_ne_zero.2 ENNReal.ofReal_ne_top
-  have hπ : (ENNReal.ofReal Real.pi)⁻¹ ≠ ∞ :=
-    ENNReal.inv_ne_top.2 (ENNReal.ofReal_pos.2 Real.pi_pos).ne'
-  rw [ENNReal.mul_le_mul_iff_right hπ0 hπ] at h
-  refine h.trans (mul_le_mul_left (ENNReal.ofReal_le_ofReal ?_) _)
-  have h1 : 1 + 1 / (n : ℝ) ≤ Real.exp (1 / n) := by
-    rw [add_comm]; exact Real.add_one_le_exp _
-  refine (pow_le_pow_left₀ (by positivity) h1 _).trans ?_
-  rw [← Real.exp_natCast_mul, Real.exp_le_exp]
-  have h2 : (1 : ℝ) / n ≤ 1 := (div_le_one (by positivity)).2 hn'
-  have h3 : ((2 * n + 2 : ℕ) : ℝ) * (1 / n) = 2 + 2 * (1 / n) := by
-    have : (n : ℝ) ≠ 0 := by positivity
-    push_cast; field_simp
-  rw [h3]; linarith
 
 /-- If `μ` is bounded on the discs of the natural scale, its mass in the unit disc is finite. -/
 private lemma measure_unitBall_lt_top {c : ℝ} (hc : 0 < c) {C : ℝ≥0} {n : ℕ} (hn : 1 ≤ n)
@@ -89,17 +75,11 @@ private lemma measure_unitBall_lt_top {c : ℝ} (hc : 0 < c) {C : ℝ≥0} {n : 
 private lemma enorm_eval_sq_le_setLIntegral (p : ℂ[X]) (z : ℂ) {s : ℝ} (hs : 0 < s) :
     ‖p.eval z‖ₑ ^ 2 ≤
       (ENNReal.ofReal (Real.pi * s ^ 2))⁻¹ * ∫⁻ w in ball z s, ‖p.eval w‖ₑ ^ 2 := by
-  have h := AnalysisToolkit.ofReal_pi_mul_sq_mul_norm_sq_le_setLIntegral_ball
-    (g := fun w ↦ p.eval w) (a := z) hs p.differentiable.differentiableOn
-  have e : ∀ x : ℂ, ENNReal.ofReal (‖x‖ ^ 2) = ‖x‖ₑ ^ 2 := fun x ↦ by
-    rw [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
-  rw [ENNReal.ofReal_mul (by positivity), e] at h
-  simp only [e] at h
   have h0 : ENNReal.ofReal (Real.pi * s ^ 2) ≠ 0 :=
     (ENNReal.ofReal_pos.2 (by positivity)).ne'
   rw [mul_comm, ← div_eq_mul_inv, ENNReal.le_div_iff_mul_le (Or.inl h0)
     (Or.inl ENNReal.ofReal_ne_top), mul_comm]
-  exact h
+  exact pi_mul_sq_mul_enorm_sq_le_setLIntegral_ball hs p.differentiable.differentiableOn
 
 /-- The bound of the function `G` of the sufficiency proof. -/
 private lemma lintegral_indicator_scale_le {c c₀ : ℝ} (hc₀ : 0 < c₀) (hc₀4 : c₀ ≤ 1 / 4)
@@ -111,9 +91,8 @@ private lemma lintegral_indicator_scale_le {c c₀ : ℝ} (hc₀ : 0 < c₀) (hc
         (fun z ↦ (ENNReal.ofReal (Real.pi * (c₀ / 4 * polyScale n z) ^ 2))⁻¹) z ∂μ ≤
       C * ENNReal.ofReal ((17 / 15) ^ 2 / (Real.pi * (c₀ / 4) ^ 2)) := by
   set E := {z : ℂ | dist w z < c₀ / 4 * polyScale n z} with hE
-  have hEm : MeasurableSet E := by
-    refine (isOpen_lt (by fun_prop) ?_).measurableSet
-    unfold polyScale; fun_prop
+  have hEm : MeasurableSet E :=
+    measurableSet_lt (by fun_prop) (by unfold polyScale; fun_prop)
   rw [setLIntegral_indicator hEm]
   rcases (E ∩ ball (0 : ℂ) 1).eq_empty_or_nonempty with he | ⟨z₀, hz₀E, hz₀⟩
   · simp [he]
@@ -189,7 +168,7 @@ theorem exists_carleson_of_polyScale {c : ℝ} (hc : 0 < c) :
   have hgm : Measurable g := by fun_prop
   set T : Set (ℂ × ℂ) := {q | dist q.2 q.1 < s q.1}
   have hT : MeasurableSet T :=
-    (isOpen_lt (by fun_prop) (hscont.comp continuous_fst)).measurableSet
+    measurableSet_lt (by fun_prop) (hscont.comp continuous_fst).measurable
   set F : ℂ → ℂ → ℝ≥0∞ := fun z w ↦ T.indicator (fun q ↦ g q.1 * ‖p.eval q.2‖ₑ ^ 2) (z, w)
   have hFm : Measurable (Function.uncurry F) :=
     Measurable.indicator ((hgm.comp measurable_fst).mul
@@ -204,7 +183,7 @@ theorem exists_carleson_of_polyScale {c : ℝ} (hc : 0 < c) :
       (∫⁻ z, {z | dist w z < s z}.indicator g z ∂ν) * ‖p.eval w‖ₑ ^ 2 := by
     intro w
     have hm : MeasurableSet {z | dist w z < s z} :=
-      (isOpen_lt (by fun_prop) hscont).measurableSet
+      measurableSet_lt (by fun_prop) hscont.measurable
     rw [← lintegral_mul_const _ (hgm.indicator hm)]
     refine lintegral_congr fun z ↦ ?_
     exact indicator_mul_left {z | dist w z < s z} g (fun _ ↦ ‖p.eval w‖ₑ ^ 2)
@@ -239,7 +218,7 @@ theorem exists_carleson_of_polyScale {c : ℝ} (hc : 0 < c) :
           (p.continuous.measurable.eNorm.pow_const 2)]
     _ ≤ C * ENNReal.ofReal M * (ENNReal.ofReal (Real.exp 4) *
           ∫⁻ w in ball (0 : ℂ) 1, ‖p.eval w‖ₑ ^ 2) :=
-        mul_le_mul_right (setLIntegral_ball_one_add_le hn hp) _
+        mul_le_mul_right (setLIntegral_ball_one_add_inv_le hn hp) _
     _ = _ := by
         rw [show (((M * Real.exp 4).toNNReal : ℝ≥0) : ℝ≥0∞) =
           ENNReal.ofReal M * ENNReal.ofReal (Real.exp 4) from
@@ -299,7 +278,9 @@ private lemma measure_ball_bulk_le {C : ℝ≥0} {n : ℕ} (hn : 1 ≤ n) {μ : 
   field_simp
   ring
 
-/-- Necessity at the natural scale. -/
+/-- Necessity at the natural scale: the Carleson inequality for `𝒫ₙ` with constant `C` implies
+`μ(B(z, c ω(z)) ∩ 𝔻) ≤ K C ω(z)²`, `ω = polyScale n`, with `c` and `K` independent of `μ` and `n`.
+-/
 theorem exists_polyScale_of_carleson :
     ∃ c : ℝ, 0 < c ∧ ∃ K : ℝ≥0, ∀ (C : ℝ≥0) (n : ℕ), 1 ≤ n → ∀ μ : Measure ℂ,
       (∀ p : ℂ[X], p.natDegree ≤ n → ∫⁻ z in ball (0 : ℂ) 1, ‖p.eval z‖ₑ ^ 2 ∂μ ≤
@@ -391,26 +372,17 @@ private lemma exists_measure_ball_annulus_le :
   set N : ℝ := (2 / c + 1) ^ 2 with hN
   refine ⟨N.toNNReal * K * 16, fun C n hn μ h z hz ↦ ?_⟩
   have : (0 : ℝ) < n := by exact_mod_cast hn
-  obtain ⟨Γ, hΓ, hsep, hcov⟩ := AnalysisToolkit.exists_subset_separated_cover (d := dist)
-    (Γ := ball z (1 / n) ∩ ball 0 1) (δ := c / n) (fun a _ b _ ↦ dist_comm a b)
-    (fun a _ ↦ dist_self a) (by positivity)
-  have hcard : (Γ.encard : ℝ≥0∞) ≤ ENNReal.ofReal N := by
-    have h1 := AnalysisToolkit.encard_inter_ball_le (show 0 < c / n by positivity) hsep z (1 / n)
-    rw [inter_eq_left.2 (hΓ.trans inter_subset_left), Complex.finrank_real_complex] at h1
-    refine h1.trans_eq (congrArg _ ?_)
-    rw [hN]
-    field_simp
-  have hfin : Γ.Finite := by
-    rw [← encard_ne_top_iff]
-    intro htop
-    rw [htop] at hcard
-    exact ENNReal.ofReal_ne_top (top_le_iff.1 hcard)
+  obtain ⟨Γ, hΓ, hcard, hcov⟩ := exists_subset_encard_le_cover_ball
+    (T := ball z (1 / n) ∩ ball 0 1) (δ := c / n) (by positivity) inter_subset_left
+  rw [show ⌊(2 * (1 / (n : ℝ)) / (c / n) + 1) ^ 2⌋₊ = ⌊N⌋₊ by rw [hN]; congr 3; field_simp]
+    at hcard
+  have hfin : Γ.Finite := finite_of_encard_le_coe hcard
   have hsub : ball z (1 / n) ∩ ball 0 1 ⊆
       ⋃ y ∈ hfin.toFinset, ball y (c * polyScale n y) ∩ ball 0 1 := by
     intro x hx
-    obtain ⟨y, hy, hxy⟩ := hcov x hx
+    obtain ⟨y, hy, hxy⟩ := mem_iUnion₂.1 (hcov hx)
     refine mem_iUnion₂.2 ⟨y, hfin.mem_toFinset.2 hy, ?_, hx.2⟩
-    refine ball_subset_ball ?_ (mem_ball.2 hxy)
+    refine ball_subset_ball ?_ hxy
     rw [div_eq_mul_one_div]
     exact mul_le_mul_of_nonneg_left (one_div_le_polyScale n y) hc.le
   have hterm : ∀ y ∈ hfin.toFinset, μ (ball y (c * polyScale n y) ∩ ball 0 1) ≤
@@ -429,7 +401,10 @@ private lemma exists_measure_ball_annulus_le :
   refine (measure_mono hsub).trans ((measure_biUnion_finset_le _ _).trans
     ((Finset.sum_le_card_nsmul _ _ _ hterm).trans ?_))
   have hcard' : (hfin.toFinset.card : ℝ≥0∞) ≤ ENNReal.ofReal N := by
-    rwa [hfin.encard_eq_coe_toFinset_card, ENat.toENNReal_coe] at hcard
+    rw [hfin.encard_eq_coe_toFinset_card, Nat.cast_le] at hcard
+    rw [← ENNReal.ofReal_natCast]
+    exact ENNReal.ofReal_le_ofReal
+      ((Nat.cast_le.2 hcard).trans (Nat.floor_le (by positivity)))
   rw [nsmul_eq_mul]
   refine (mul_le_mul_left hcard' _).trans_eq ?_
   rw [ENNReal.ofReal_mul (by norm_num), ENNReal.ofReal_ofNat]

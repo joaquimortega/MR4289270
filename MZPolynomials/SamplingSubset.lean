@@ -11,7 +11,9 @@ public import MZPolynomials.Separation
 /-!
 # Sampling sets contain separated sampling sets
 
-Lemma 2.5 of the paper, which is quoted there from Seip.
+Lemma 2.5 of the paper, which is quoted there from Seip: a sampling set for `A²(𝔻)` contains a
+uniformly discrete sampling set. The subset is a maximal `ε (1 - |·|)`-separated one; the lower
+inequality passes to it because `(1 - |z|²) f(z)` oscillates little in small discs.
 
 ## Implementation notes
 
@@ -40,9 +42,39 @@ private lemma mem_hypDisc_of_norm_sub_lt {a z : ℂ} (ha : ‖a‖ < 1) (h : ‖
   have hd : pseudoDist z a < 2 / 3 := by
     rw [pseudoDist, norm_div, div_lt_iff₀ (by linarith)]
     linarith
-  have hsymm : pseudoDist a z = pseudoDist z a := by
-    rw [pseudoDist_eq, pseudoDist_eq, TauCeti.pseudoHyperbolicExpr_comm]
-  exact ⟨⟨hz, hd⟩, ha, hsymm ▸ hd⟩
+  exact ⟨⟨hz, hd⟩, ha, pseudoDist_comm a z ▸ hd⟩
+
+/-- The algebraic step of the oscillation estimate: the difference of `(1 - |a|²) x` and
+`(1 - |b|²) y` for `b` close to `a`, where `x` and `y` are the values at `a` and `b`. -/
+private lemma norm_one_sub_sq_mul_sub_le {a b x y : ℂ} {ε R D : ℝ} (ha : ‖a‖ < 1)
+    (hR : R = (1 - ‖a‖) / 2) (hε : 0 < ε) (hε8 : ε ≤ 1 / 8)
+    (hab : ‖b - a‖ ≤ 2 * ε * R) (hxy : ‖x - y‖ ≤ D * (2 * ε * R)) :
+    ‖((1 - ‖a‖ ^ 2 : ℝ) : ℂ) * x - ((1 - ‖b‖ ^ 2 : ℝ) : ℂ) * y‖ ≤
+      4 * ε * R * ‖x‖ + 5 * R * (D * (2 * ε * R)) := by
+  have hR0 : 0 < R := by linarith
+  have hεR : ε * R ≤ R / 8 := by nlinarith
+  have hb : ‖b‖ ≤ ‖a‖ + 2 * ε * R := by
+    have := norm_le_norm_add_norm_sub' b a
+    linarith
+  have hab' : |‖a‖ - ‖b‖| ≤ 2 * ε * R :=
+    (abs_norm_sub_norm_le a b).trans (norm_sub_rev a b ▸ hab)
+  rw [abs_le] at hab'
+  have h1 : |‖b‖ ^ 2 - ‖a‖ ^ 2| ≤ 4 * ε * R := by
+    rw [abs_le]
+    constructor <;> nlinarith [norm_nonneg a, norm_nonneg b]
+  have h2 : 1 - ‖b‖ ^ 2 ≤ 5 * R := by
+    nlinarith [norm_nonneg b, sq_nonneg (1 - ‖b‖)]
+  have h3 : 0 ≤ 1 - ‖b‖ ^ 2 := by nlinarith [norm_nonneg b]
+  have e : ((1 - ‖a‖ ^ 2 : ℝ) : ℂ) * x - ((1 - ‖b‖ ^ 2 : ℝ) : ℂ) * y =
+      ((‖b‖ ^ 2 - ‖a‖ ^ 2 : ℝ) : ℂ) * x + ((1 - ‖b‖ ^ 2 : ℝ) : ℂ) * (x - y) := by
+    push_cast
+    ring
+  rw [e]
+  refine (norm_add_le _ _).trans (add_le_add ?_ ?_)
+  · rw [norm_mul, Complex.norm_real, Real.norm_eq_abs]
+    exact mul_le_mul_of_nonneg_right h1 (norm_nonneg _)
+  · rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg h3]
+    exact mul_le_mul h2 hxy (norm_nonneg _) (by positivity)
 
 /-- The oscillation of `f / √k` in a small disc is controlled by the `L²` norm in a larger one. -/
 theorem exists_oscillation_le :
@@ -69,8 +101,9 @@ theorem exists_oscillation_le :
     simp only [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
     exact hIJ
   have hfa : Real.pi * R ^ 2 * ‖f a‖ ^ 2 ≤ J := by
-    have h1 := AnalysisToolkit.ofReal_pi_mul_sq_mul_norm_sq_le_setLIntegral_ball hR0 hfR
-    rwa [hint, ENNReal.ofReal_le_ofReal_iff hJ0] at h1
+    have h1 := pi_mul_sq_mul_enorm_sq_le_setLIntegral_ball hR0 hfR
+    rwa [← hI, hIJ, ← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _),
+      ← ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_le_ofReal_iff hJ0] at h1
   set D := √(256 / (Real.pi * R ^ 4) * J) with hD
   have hderiv : ∀ z ∈ ball a (R / 2), ‖deriv f z‖ ≤ D := by
     intro z hz
@@ -89,30 +122,7 @@ theorem exists_oscillation_le :
         (hsub (ball_subset_ball (by linarith) hz)))) hderiv hbmem (mem_ball_self (by linarith))
     rw [norm_sub_rev a] at h1
     exact h1.trans (mul_le_mul_of_nonneg_left hab (Real.sqrt_nonneg _))
-  have hb : ‖b‖ ≤ ‖a‖ + 2 * ε * R := by
-    have := norm_le_norm_add_norm_sub' b a
-    linarith
-  have hab' : |‖a‖ - ‖b‖| ≤ 2 * ε * R :=
-    (abs_norm_sub_norm_le a b).trans (norm_sub_rev a b ▸ hab)
-  rw [abs_le] at hab'
-  have h1 : |‖b‖ ^ 2 - ‖a‖ ^ 2| ≤ 4 * ε * R := by
-    rw [abs_le]
-    constructor <;> nlinarith [norm_nonneg a, norm_nonneg b]
-  have h2 : 1 - ‖b‖ ^ 2 ≤ 5 * R := by
-    nlinarith [norm_nonneg b, sq_nonneg (1 - ‖b‖)]
-  have h3 : 0 ≤ 1 - ‖b‖ ^ 2 := by nlinarith [norm_nonneg b]
-  have hmain : ‖((1 - ‖a‖ ^ 2 : ℝ) : ℂ) * f a - ((1 - ‖b‖ ^ 2 : ℝ) : ℂ) * f b‖ ≤
-      4 * ε * R * ‖f a‖ + 5 * R * (D * (2 * ε * R)) := by
-    have e : ((1 - ‖a‖ ^ 2 : ℝ) : ℂ) * f a - ((1 - ‖b‖ ^ 2 : ℝ) : ℂ) * f b =
-        ((‖b‖ ^ 2 - ‖a‖ ^ 2 : ℝ) : ℂ) * f a + ((1 - ‖b‖ ^ 2 : ℝ) : ℂ) * (f a - f b) := by
-      push_cast
-      ring
-    rw [e]
-    refine (norm_add_le _ _).trans (add_le_add ?_ ?_)
-    · rw [norm_mul, Complex.norm_real, Real.norm_eq_abs]
-      exact mul_le_mul_of_nonneg_right h1 (norm_nonneg _)
-    · rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg h3]
-      exact mul_le_mul h2 hfab (norm_nonneg _) (by positivity)
+  have hmain := norm_one_sub_sq_mul_sub_le ha hR hε hε8 hab hfab
   rw [← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _), hIJ,
     ← ENNReal.ofReal_mul (by positivity)]
   refine ENNReal.ofReal_le_ofReal ((pow_le_pow_left₀ (norm_nonneg _) hmain 2).trans
@@ -139,17 +149,13 @@ private lemma tsum_setLIntegral_disc_le {Λ : Set ℂ} (hΛ : Λ ⊆ ball 0 1) (
     (hf : DifferentiableOn ℂ f (ball 0 1)) :
     ∑' a : Λ, ∫⁻ z in ball (a : ℂ) ((1 - ‖(a : ℂ)‖) / 2), ‖f z‖ₑ ^ 2 ≤
       M * ∫⁻ z in ball (0 : ℂ) 1, ‖f z‖ₑ ^ 2 := by
-  classical
   have := hc.to_subtype
   set F : ℂ → ℝ≥0∞ := (ball (0 : ℂ) 1).indicator fun z ↦ ‖f z‖ₑ ^ 2 with hF
   have hFm : Measurable F := by
-    have h1 : Measurable ((ball (0 : ℂ) 1).piecewise f 0) :=
-      hf.continuousOn.measurable_piecewise continuousOn_const measurableSet_ball
-    have e : F = (ball (0 : ℂ) 1).indicator fun z ↦ ‖(ball (0 : ℂ) 1).piecewise f 0 z‖ₑ ^ 2 := by
-      refine indicator_congr fun z hz ↦ ?_
-      simp only [piecewise_eq_of_mem _ _ _ hz]
-    rw [e]
-    exact (h1.eNorm.pow_const 2).indicator measurableSet_ball
+    classical
+    rw [hF, ← piecewise_eq_indicator]
+    exact ((ENNReal.continuous_pow 2).comp_continuousOn
+      hf.continuousOn.eNorm).measurable_piecewise continuousOn_const measurableSet_ball
   have hsub : ∀ a ∈ Λ, ball a ((1 - ‖a‖) / 2) ⊆ ball 0 1 := fun a ha ↦ by
     refine ball_subset_ball' ?_
     rw [dist_zero_right]
@@ -179,15 +185,6 @@ private lemma enorm_sq_div_bergmanKernel_self {a : ℂ} (ha : ‖a‖ < 1) (f : 
     Complex.norm_real, Real.norm_of_nonneg hA.le]
   congr 1
   field_simp
-
-/-- `|x|² ≤ 2 |y|² + 2 |x - y|²`. -/
-private lemma enorm_sq_le_two_mul_add (x y : ℂ) : ‖x‖ₑ ^ 2 ≤ 2 * ‖y‖ₑ ^ 2 + 2 * ‖x - y‖ₑ ^ 2 := by
-  simp only [← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _), ← ENNReal.ofReal_ofNat 2]
-  rw [← ENNReal.ofReal_mul zero_le_two, ← ENNReal.ofReal_mul zero_le_two,
-    ← ENNReal.ofReal_add (by positivity) (by positivity)]
-  refine ENNReal.ofReal_le_ofReal ?_
-  have h : ‖x‖ ≤ ‖y‖ + ‖x - y‖ := norm_le_norm_add_norm_sub' x y
-  linarith [pow_le_pow_left₀ (norm_nonneg x) h 2, add_sq_le (a := ‖y‖) (b := ‖x - y‖)]
 
 /-- A sum along a map with fibres of at most `M` points. -/
 private lemma tsum_comp_le_mul_tsum {α β : Type*} (g : α → β) {M : ℕ}
@@ -223,6 +220,22 @@ private lemma ofReal_mul_le_of_le_add {A c p : ℝ} (hA : 0 < A) (hc : 0 ≤ c) 
   rw [div_mul_eq_mul_div, div_le_iff₀ (by positivity)]
   linarith
 
+/-- A set of the unit disc has a uniformly discrete subset which is `ε (1 - |·|)`-dense in it: a
+maximal subset whose points are `ε min (1 - |a|, 1 - |b|)` apart. -/
+private lemma exists_uniformlyDiscrete_subset_dense {Λ : Set ℂ} (hΛ : Λ ⊆ ball 0 1) {ε : ℝ}
+    (hε : 0 < ε) : ∃ Λ' ⊆ Λ, IsUniformlyDiscrete Λ' ∧
+      ∀ a ∈ Λ, ∃ b ∈ Λ', ‖a - b‖ < ε * min (1 - ‖a‖) (1 - ‖b‖) := by
+  have hpos : ∀ a ∈ Λ, 0 < 1 - ‖a‖ := fun a ha ↦ sub_pos.2 (mem_ball_zero_iff.1 (hΛ ha))
+  set d : ℂ → ℂ → ℝ := fun a b ↦ ‖a - b‖ / min (1 - ‖a‖) (1 - ‖b‖)
+  obtain ⟨Λ', hΛ', hsep, hcover⟩ := AnalysisToolkit.exists_subset_separated_cover (d := d) (Γ := Λ)
+    (fun a _ b _ ↦ by simp only [d, norm_sub_rev, min_comm]) (fun a _ ↦ by simp [d]) hε
+  refine ⟨Λ', hΛ', ⟨ε / (2 + ε), by positivity, fun a ha b hb hab ↦ ?_⟩, fun a ha ↦ ?_⟩
+  · refine le_pseudoDist_of_mul_min_le (mem_ball_zero_iff.1 (hΛ (hΛ' ha)))
+      (mem_ball_zero_iff.1 (hΛ (hΛ' hb))) hab hε ?_
+    exact (le_div_iff₀ (lt_min (hpos a (hΛ' ha)) (hpos b (hΛ' hb)))).1 (hsep a ha b hb hab)
+  · obtain ⟨b, hb, hab⟩ := hcover a ha
+    exact ⟨b, hb, (div_lt_iff₀ (lt_min (hpos a ha) (hpos b (hΛ' hb)))).1 hab⟩
+
 /-- **Lemma 2.5** (Seip): a sampling set for `A²(𝔻)` contains a uniformly discrete set which is also
 a sampling set. -/
 theorem lemma2_5 {Λ : Set ℂ} (h : IsSamplingBergman Λ) :
@@ -244,8 +257,7 @@ theorem lemma2_5 {Λ : Set ℂ} (h : IsSamplingBergman Λ) :
     refine countable_iUnion fun i ↦ ?_
     have hsub : Λs i ⊆ ball 0 1 := (hun ▸ subset_iUnion Λs i).trans hΛ
     obtain ⟨δ, hδ, -, hsep⟩ := (isUniformlyDiscrete_iff hsub).1 (hd i)
-    exact Set.PairwiseDisjoint.countable_of_isOpen hsep (fun _ _ ↦ isOpen_ball) fun a ha ↦
-      nonempty_ball.2 (mul_pos hδ (sub_pos.2 (mem_ball_zero_iff.1 (hsub ha))))
+    exact hsep.countable hδ hsub
   obtain ⟨C, hC, hosc⟩ := exists_oscillation_le
   obtain ⟨ε, hε, hε8, hεA⟩ : ∃ ε : ℝ, 0 < ε ∧ ε ≤ 1 / 8 ∧
       2 * (C * ε ^ 2) * M * Real.pi ≤ A / 2 := by
@@ -258,18 +270,9 @@ theorem lemma2_5 {Λ : Set ℂ} (h : IsSamplingBergman Λ) :
     obtain ⟨ε, h, hpos⟩ := (h0.and self_mem_nhdsWithin).exists
     exact ⟨ε, hpos, h.1, h.2⟩
   have hpos : ∀ a ∈ Λ, 0 < 1 - ‖a‖ := fun a ha ↦ sub_pos.2 (mem_ball_zero_iff.1 (hΛ ha))
-  set d : ℂ → ℂ → ℝ := fun a b ↦ ‖a - b‖ / min (1 - ‖a‖) (1 - ‖b‖)
-  obtain ⟨Λ', hΛ', hsep, hcover⟩ := AnalysisToolkit.exists_subset_separated_cover (d := d) (Γ := Λ)
-    (fun a _ b _ ↦ by simp only [d, norm_sub_rev, min_comm]) (fun a _ ↦ by simp [d]) hε
+  obtain ⟨Λ', hΛ', hud, hdense⟩ := exists_uniformlyDiscrete_subset_dense hΛ hε
   have hΛ'1 : Λ' ⊆ ball 0 1 := hΛ'.trans hΛ
-  have hud : IsUniformlyDiscrete Λ' := by
-    refine ⟨ε / (2 + ε), by positivity, fun a ha b hb hab ↦ ?_⟩
-    refine le_pseudoDist_of_mul_min_le (mem_ball_zero_iff.1 (hΛ'1 ha))
-      (mem_ball_zero_iff.1 (hΛ'1 hb)) hab hε ?_
-    exact (le_div_iff₀ (lt_min (hpos a (hΛ' ha)) (hpos b (hΛ' hb)))).1 (hsep a ha b hb hab)
-  choose β hβ hβd using fun a : Λ ↦ hcover a a.property
-  have hclose : ∀ a : Λ, ‖(a : ℂ) - β a‖ < ε * min (1 - ‖(a : ℂ)‖) (1 - ‖β a‖) := fun a ↦
-    (div_lt_iff₀ (lt_min (hpos a a.property) (hpos _ (hΛ' (hβ a))))).1 (hβd a)
+  choose β hβ hclose using fun a : Λ ↦ hdense a a.property
   have hfib : ∀ y : Λ', ((fun a : Λ ↦ (⟨β a, hβ a⟩ : Λ')) ⁻¹' {y}).encard ≤ M := by
     intro y
     have hy := hpos y (hΛ' y.property)
@@ -309,7 +312,9 @@ theorem lemma2_5 {Λ : Set ℂ} (h : IsSamplingBergman Λ) :
       2 * (ENNReal.ofReal (C * ε ^ 2) * (M * (ENNReal.ofReal Real.pi * bergmanSq f))) := by
     refine (hs f hf).1.trans ?_
     rw [hsum Λ hΛ]
-    refine (tsum_le_tsum fun a : Λ ↦ enorm_sq_le_two_mul_add (g a) (g (β a))).trans ?_
+    refine (tsum_le_tsum fun a : Λ ↦
+      show ‖g a‖ₑ ^ 2 ≤ 2 * ‖g (β a)‖ₑ ^ 2 + 2 * ‖g a - g (β a)‖ₑ ^ 2 by
+        simpa only [add_sub_cancel] using enorm_add_sq_le (g (β a)) (g a - g (β a))).trans ?_
     rw [tsum_add, ENNReal.tsum_mul_left, ENNReal.tsum_mul_left]
     exact add_le_add (mul_le_mul_right hfirst _) (mul_le_mul_right hsecond _)
   rw [hsum Λ' hΛ'1]

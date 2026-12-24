@@ -6,13 +6,16 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import MZPolynomials.CarlesonSequences
-public import MZPolynomials.UpperMZ
 
 /-!
 # The first Bergman metric
 
 The Remark after Theorem 2.10: the geometric conditions in terms of the discs `Dₙ(z, r)` of the
 metric `kₙ(z, z) ds²`.
+
+Since `√kₙ(z, z)` is comparable with `1/ω(z)`, `ω = polyScale n`, the disc `Dₙ(z, r)` is comparable
+with the disc `B(z, c ω(z))`: one inclusion is a logarithmic estimate along curves, the other uses
+segments. The two characterizations then follow from those of `CarlesonSequences.lean`.
 -/
 
 public section
@@ -144,8 +147,7 @@ private lemma norm_sub_le_of_bergmanLength_lt {a r : ℝ} (ha : 0 < a) (hr : 0 <
         (ae_restrict_of_forall_mem measurableSet_Icc hG0)]
     refine setLIntegral_mono' measurableSet_Icc fun t ht ↦ ?_
     have h1 : polyScale n (c t) ≤ ω + ℓ t := by
-      have h2 := (le_abs_self _).trans (abs_polyScale_sub_le n (c t) (c 0))
-      linarith [hdist t ht]
+      linarith [polyScale_le_add_norm_sub n (c t) (c 0), hdist t ht]
     have h3 : a / (ω + ℓ t) ≤ √‖bergmanKernelN n (c t) (c t)‖ :=
       (div_le_div_of_nonneg_left ha.le (polyScale_pos hn _) h1).trans (hk _ (hm ht))
     rw [← ofReal_norm, ← ENNReal.ofReal_mul (Real.sqrt_nonneg _)]
@@ -163,10 +165,10 @@ private lemma norm_sub_le_of_bergmanLength_lt {a r : ℝ} (ha : 0 < a) (hr : 0 <
 
 /-- Every disc of the metric is contained in a Euclidean disc of comparable size. -/
 theorem exists_bergmanDisc_subset :
-    ∃ a : ℝ, 0 < a ∧ ∀ r : ℝ, 0 < r → ∀ n : ℕ, 1 ≤ n → ∀ z ∈ ball (0 : ℂ) 1,
+    ∃ a : ℝ, 0 < a ∧ ∀ r : ℝ, 0 < r → ∀ n : ℕ, 1 ≤ n → ∀ z : ℂ,
       bergmanDisc n z r ⊆ closedBall z ((Real.exp (r / a) - 1) * polyScale n z) ∩ ball 0 1 := by
   obtain ⟨a, b, ha, -, hk⟩ := exists_sqrt_kernel_comparable
-  refine ⟨a, ha, fun r hr n hn z _ w hw ↦ ?_⟩
+  refine ⟨a, ha, fun r hr n hn z w hw ↦ ?_⟩
   obtain ⟨c, hc, hm, h0, h1, hl⟩ := hw
   have h := norm_sub_le_of_bergmanLength_lt ha hr hn (fun z hz ↦ (hk n hn z hz).1) hc hm hl
   rw [h0, h1] at h
@@ -211,7 +213,7 @@ theorem exists_subset_bergmanDisc {r : ℝ} (hr : 0 < r) :
       exact (mul_le_of_le_one_left (norm_nonneg _) ht.2).trans
         (hw.le.trans (mul_le_mul_of_nonneg_right (min_le_left _ _) hω.le))
     have h2 : polyScale n z / 2 ≤ polyScale n (γ t) := by
-      have h3 := (le_abs_self _).trans (abs_polyScale_sub_le n z (γ t))
+      have h3 := polyScale_le_add_norm_sub n z (γ t)
       rw [norm_sub_rev] at h3
       linarith
     refine (hk n hn _ (hm ht)).2.trans ?_
@@ -228,6 +230,22 @@ theorem exists_subset_bergmanDisc {r : ℝ} (hr : 0 < r) :
     field_simp
     ring
   linarith
+
+/-- For every factor `c₀` there is a radius `r` such that the discs `Dₙ(z, r)` of the metric are
+contained in the discs `B(z, c₀ ω(z))`, where `ω = polyScale n`. -/
+private lemma exists_bergmanDisc_subset_ball {c₀ : ℝ} (hc₀ : 0 < c₀) :
+    ∃ r : ℝ, 0 < r ∧ ∀ n : ℕ, 1 ≤ n → ∀ z : ℂ,
+      bergmanDisc n z r ⊆ ball z (c₀ * polyScale n z) ∩ ball 0 1 := by
+  obtain ⟨a, ha, hsub⟩ := exists_bergmanDisc_subset
+  set r := a * Real.log (1 + c₀ / 2) with hrdef
+  have hr : 0 < r := mul_pos ha (Real.log_pos (by linarith))
+  have hexp : Real.exp (r / a) - 1 = c₀ / 2 := by
+    rw [hrdef, mul_div_cancel_left₀ _ ha.ne', Real.exp_log (by positivity)]
+    ring
+  refine ⟨r, hr, fun n hn z ↦ (hsub r hr n hn z).trans (inter_subset_inter_left _ ?_)⟩
+  refine closedBall_subset_ball ?_
+  rw [hexp]
+  exact mul_lt_mul_of_pos_right (half_lt_self hc₀) (polyScale_pos hn z)
 
 /-- The area of the part in the unit disc of a disc centred at a point of the unit disc. -/
 private lemma le_volume_ball_inter_unitBall {z : ℂ} (hz : ‖z‖ < 1) {s : ℝ} (hs : 0 < s)
@@ -291,20 +309,11 @@ theorem isCarlesonSeq_iff_bergmanDisc (μ : ℕ → Measure ℂ) :
   constructor
   · rintro ⟨C, hC⟩
     obtain ⟨c₀, hc₀, K, hnec⟩ := exists_polyScale_of_carleson
-    set r := a * Real.log (1 + c₀ / 2) with hrdef
-    have hr : 0 < r := mul_pos ha (Real.log_pos (by linarith))
-    have hexp : Real.exp (r / a) - 1 = c₀ / 2 := by
-      rw [hrdef, mul_div_cancel_left₀ _ ha.ne', Real.exp_log (by positivity)]
-      ring
+    obtain ⟨r, hr, hin⟩ := exists_bergmanDisc_subset_ball hc₀
     obtain ⟨v, hv, hvol⟩ := exists_le_volume_bergmanDisc hr
     refine ⟨r, hr, K * C * v⁻¹.toNNReal, fun n hn z hz ↦ ?_⟩
-    have hω := polyScale_pos hn z
-    have h1 : bergmanDisc n z r ⊆ ball z (c₀ * polyScale n z) ∩ ball 0 1 := by
-      refine (hsub r hr n hn z hz).trans (inter_subset_inter_left _ ?_)
-      refine closedBall_subset_ball ?_
-      rw [hexp]
-      exact mul_lt_mul_of_pos_right (half_lt_self hc₀) hω
-    refine (measure_mono h1).trans ((hnec C n hn (μ n) (hC n hn) z hz).trans ?_)
+    have := polyScale_pos hn z
+    refine (measure_mono (hin n hn z)).trans ((hnec C n hn (μ n) (hC n hn) z hz).trans ?_)
     have h2 : ENNReal.ofReal (polyScale n z ^ 2) ≤
         (v⁻¹.toNNReal : ℝ≥0∞) * volume (bergmanDisc n z r) := by
       refine le_trans ?_ (mul_le_mul_right (hvol n hn z hz) _)
@@ -328,7 +337,7 @@ theorem isCarlesonSeq_iff_bergmanDisc (μ : ℕ → Measure ℂ) :
     refine (measure_mono (hin n hn z hz)).trans ((h n hn z hz).trans ?_)
     have h1 : volume (bergmanDisc n z r) ≤
         ((R ^ 2 * Real.pi).toNNReal : ℝ≥0∞) * ENNReal.ofReal (polyScale n z ^ 2) := by
-      refine (measure_mono ((hsub r hr n hn z hz).trans inter_subset_left)).trans_eq ?_
+      refine (measure_mono ((hsub r hr n hn z).trans inter_subset_left)).trans_eq ?_
       rw [Complex.volume_closedBall, ← hR,
         show ((R ^ 2 * Real.pi).toNNReal : ℝ≥0∞) = ENNReal.ofReal (R ^ 2 * Real.pi) from rfl,
         ← ENNReal.ofReal_pow (mul_nonneg hR0 hω.le),
@@ -353,27 +362,18 @@ time. -/
 private lemma exists_encard_bergmanDisc_le (B : ℝ) :
     ∃ r : ℝ, 0 < r ∧ ∃ C : ℕ, ∀ n : ℕ, 1 ≤ n → ∀ Λ : Set ℂ, Λ ⊆ ball 0 1 → UpperMZAt B n Λ →
       ∀ z ∈ ball (0 : ℂ) 1, (Λ ∩ bergmanDisc n z r).encard ≤ C := by
-  obtain ⟨a, ha, hsub⟩ := exists_bergmanDisc_subset
-  obtain ⟨a', b, -, hb, hk⟩ := exists_sqrt_kernel_comparable
+  obtain ⟨a, b, -, hb, hk⟩ := exists_sqrt_kernel_comparable
   obtain ⟨c, hc, K, hnec⟩ := exists_polyScale_of_carleson
   set c₀ := min c (1 / 2)
   have hc₀ : 0 < c₀ := lt_min hc (by norm_num)
-  set r := a * Real.log (1 + c₀ / 2) with hrdef
-  have hr : 0 < r := mul_pos ha (Real.log_pos (by linarith))
-  have hexp : Real.exp (r / a) - 1 = c₀ / 2 := by
-    rw [hrdef, mul_div_cancel_left₀ _ ha.ne', Real.exp_log (by positivity)]
-    ring
+  obtain ⟨r, hr, hsub⟩ := exists_bergmanDisc_subset_ball hc₀
   set C₀ : ℝ≥0 := K * (B / Real.pi).toNNReal with hC₀
   refine ⟨r, hr, ⌈(C₀ : ℝ) * (4 * b ^ 2)⌉₊, fun n hn Λ hΛ hU z hz ↦ ?_⟩
   set f : ℂ → ℝ≥0∞ := fun w ↦ ‖bergmanKernelN n w w‖ₑ⁻¹ with hf
   set μ : Measure ℂ := Measure.sum fun a : Λ ↦ f a • Measure.dirac (a : ℂ) with hμ
   have hω := polyScale_pos hn z
   set S := Λ ∩ (ball z (c₀ * polyScale n z) ∩ ball 0 1)
-  have h1 : Λ ∩ bergmanDisc n z r ⊆ S := by
-    refine inter_subset_inter_right _ ((hsub r hr n hn z hz).trans (inter_subset_inter_left _ ?_))
-    refine closedBall_subset_ball ?_
-    rw [hexp]
-    exact mul_lt_mul_of_pos_right (half_lt_self hc₀) hω
+  have h1 : Λ ∩ bergmanDisc n z r ⊆ S := inter_subset_inter_right _ (hsub n hn z)
   have h2 : ∑' w : S, f w ≤ C₀ * ENNReal.ofReal (polyScale n z ^ 2) := by
     rw [← sum_smul_dirac_apply Λ f (measurableSet_ball.inter measurableSet_ball), ← hμ]
     have hcar := (upperMZAt_iff_carleson B n hΛ).1 hU
@@ -386,13 +386,12 @@ private lemma exists_encard_bergmanDisc_le (B : ℝ) :
     intro w hw
     have hw1 : w ∈ ball (0 : ℂ) 1 := hw.2.2
     have hωw : polyScale n z / 2 ≤ polyScale n w := by
-      have h4 := (le_abs_self _).trans (abs_polyScale_sub_le n z w)
+      have h4 := polyScale_le_add_norm_sub n z w
       have h5 : ‖z - w‖ ≤ 1 / 2 * polyScale n z := by
         rw [norm_sub_rev, ← dist_eq_norm]
         exact (le_of_lt hw.2.1).trans (mul_le_mul_of_nonneg_right (min_le_right _ _) hω.le)
       linarith
-    have hk1 : 0 < ‖bergmanKernelN n w w‖ :=
-      one_pos.trans_le (one_le_norm_bergmanKernelN_self n w)
+    have hk1 := norm_bergmanKernelN_self_pos n w
     have h6 : √‖bergmanKernelN n w w‖ ≤ 2 * b / polyScale n z := by
       refine (hk n hn w hw1).2.trans ?_
       refine (div_le_div_of_nonneg_left hb.le (by positivity) hωw).trans_eq ?_
@@ -445,13 +444,12 @@ private lemma exists_upperMZAt_of_encard_bergmanDisc_le {r : ℝ} (hr : 0 < r) (
       have hw1 : w ∈ ball (0 : ℂ) 1 := hw.2.2
       have hωw := polyScale_pos hn w
       have hωw2 : polyScale n w ≤ 2 * polyScale n z := by
-        have h4 := (le_abs_self _).trans (abs_polyScale_sub_le n w z)
+        have h4 := polyScale_le_add_norm_sub n w z
         have h5 : ‖w - z‖ ≤ 1 * polyScale n z := by
           rw [← dist_eq_norm]
           exact (le_of_lt hw.2.1).trans (mul_le_mul_of_nonneg_right (min_le_right _ _) hω.le)
         linarith
-      have hk1 : 0 < ‖bergmanKernelN n w w‖ :=
-        one_pos.trans_le (one_le_norm_bergmanKernelN_self n w)
+      have hk1 := norm_bergmanKernelN_self_pos n w
       have h6 : a / (2 * polyScale n z) ≤ √‖bergmanKernelN n w w‖ :=
         (div_le_div_of_nonneg_left ha.le hωw hωw2).trans (hk n hn w hw1).1
       rw [Real.le_sqrt (by positivity) hk1.le] at h6
