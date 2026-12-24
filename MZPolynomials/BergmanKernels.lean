@@ -16,17 +16,13 @@ import AnalysisToolkit.Complex.Polar
 Section 2.2 of the paper: the reproducing kernels (9) and (10), their comparison on the diagonal
 (Lemma 2.2) and near the diagonal (Lemma 2.3).
 
-## Implementation notes
+The reproducing property of `kₙ` is the orthogonality of the monomials. The one of `k` follows on
+polynomials by dominated convergence and extends to `A²` by density. Both parts of Lemma 2.2 and
+Lemma 2.3 (i) use the closed form (9); Lemma 2.3 (ii) uses the factorization of `zᵏ - wᵏ`.
 
-* The reproducing property of `k` is proved on polynomials by dominated convergence from the one of
-  `kₙ` (not by uniform convergence), and extended to `A²` by density.
-* Lemma 2.2 (i): the paper asks for `n ≥ n_γ`; the factor `(1-x)²(n+2-(n+1)(1-x)²)`, `x = γ/n`, is
-  at most `1 + 2γ` for every `n ≥ γ`.
-* Lemma 2.3 (i): the numerator of (9) is written `1 - uⁿ⁺¹((n+1)(1-u)+1)`.
-* Lemma 2.3 (ii): the mean value inequality is replaced by the factorization of `zᵏ - wᵏ`.
-* NOTEBOOK: the proof of Lemma 2.2 (ii) in the paper does not cover `γ < n < 2γ`.
-* NOTEBOOK: the upper constant `9/4` of Lemma 2.3 (i) is false for every `γ₀`, see
-  `lemma2_3_i_upper_printed_false`.
+Differences with the paper: Lemma 2.2 (i) holds for every `n ≥ γ` (see S-01 in `NOTEBOOK.md`);
+the proof of Lemma 2.2 (ii) also covers `γ < n < 2γ`; the upper constant `9/4` of Lemma 2.3 (i) is
+false (see E-01 in `NOTEBOOK.md` and `lemma2_3_i_upper_printed_false`).
 -/
 
 public section
@@ -57,6 +53,14 @@ theorem bergmanKernelN_eq (n : ℕ) {z w : ℂ} (h : z * conj w ≠ 1) :
         (1 - z * conj w) ^ 2 := by
   have h' : (1 - z * conj w) ^ 2 ≠ 0 := pow_ne_zero _ (sub_ne_zero.2 h.symm)
   rw [eq_div_iff h', mul_comm, bergmanKernelN, one_sub_sq_mul_sum]
+
+private lemma norm_natCast_add_one (k : ℕ) : ‖(k : ℂ) + 1‖ = (k : ℝ) + 1 := by
+  exact_mod_cast Complex.norm_natCast (k + 1)
+
+/-- A continuous function is integrable in the unit disc. -/
+private lemma integrableOn_unitBall {f : ℂ → ℂ} (hf : Continuous f) : IntegrableOn f (ball 0 1) :=
+  (hf.continuousOn.integrableOn_compact (isCompact_closedBall (0 : ℂ) 1)).mono_set
+    ball_subset_closedBall
 
 private theorem circleAverage_pow_mul_conj_pow (j k : ℕ) {s : ℝ} (hs : 0 ≤ s) :
     Real.circleAverage (fun z : ℂ ↦ z ^ j * conj z ^ k) 0 s =
@@ -95,8 +99,7 @@ private theorem setIntegral_pow_mul_conj_pow (j k : ℕ) :
     ∫ z in ball (0 : ℂ) 1, z ^ j * conj z ^ k =
       if j = k then (Real.pi : ℂ) / (k + 1) else 0 := by
   have hint : IntegrableOn (fun z : ℂ ↦ z ^ j * conj z ^ k) (ball 0 1) :=
-    ((Continuous.continuousOn (by fun_prop)).integrableOn_compact
-      (isCompact_closedBall (0 : ℂ) 1)).mono_set ball_subset_closedBall
+    integrableOn_unitBall (by fun_prop)
   rw [AnalysisToolkit.setIntegral_ball_eq_intervalIntegral_circleAverage 0 zero_le_one hint]
   have h : EqOn (fun s : ℝ ↦ (2 * Real.pi * s) •
         Real.circleAverage (fun z : ℂ ↦ z ^ j * conj z ^ k) 0 s)
@@ -132,8 +135,7 @@ theorem bergmanKernelN_reproducing {n : ℕ} {p : ℂ[X]} (hp : p.natDegree ≤ 
     exact Finset.sum_congr rfl fun k _ ↦ by ring
   have hint (j k : ℕ) (c : ℂ) :
       IntegrableOn (fun z : ℂ ↦ c * (z ^ j * conj z ^ k)) (ball 0 1) :=
-    ((Continuous.continuousOn (by fun_prop)).integrableOn_compact
-      (isCompact_closedBall (0 : ℂ) 1)).mono_set ball_subset_closedBall
+    integrableOn_unitBall (by fun_prop)
   have hprod (z : ℂ) : p.eval z * conj (bergmanKernelN n z w) =
       ∑ j ∈ Finset.range (n + 1), ∑ k ∈ Finset.range (n + 1),
         (p.coeff j * (((k : ℂ) + 1) * w ^ k)) * (z ^ j * conj z ^ k) := by
@@ -161,7 +163,8 @@ private theorem norm_mul_conj_lt_one {z w : ℂ} (hz : ‖z‖ < 1) (hw : ‖w�
   rw [norm_mul, Complex.norm_conj]
   exact (mul_le_mul_of_nonneg_right hz.le (norm_nonneg w)).trans_lt (by rwa [one_mul])
 
-private theorem tendsto_bergmanKernelN_aux {z w : ℂ} (hz : ‖z‖ < 1) (hw : ‖w‖ < 1) :
+/-- `kₙ → k` pointwise in the disc. -/
+theorem tendsto_bergmanKernelN {z w : ℂ} (hz : ‖z‖ < 1) (hw : ‖w‖ < 1) :
     Tendsto (fun n ↦ bergmanKernelN n z w) atTop (𝓝 (bergmanKernel z w)) :=
   (hasSum_bergmanKernel (norm_mul_conj_lt_one hz hw)).tendsto_sum_nat.comp
     (tendsto_add_atTop_nat 1)
@@ -181,8 +184,7 @@ private theorem setIntegral_eval_mul_conj_bergmanKernel (p : ℂ[X]) {w : ℂ} (
     · refine Continuous.aestronglyMeasurable ?_
       unfold bergmanKernelN
       fun_prop
-    · exact ((Continuous.continuousOn (by fun_prop)).integrableOn_compact
-        (isCompact_closedBall (0 : ℂ) 1)).mono_set ball_subset_closedBall
+    · exact (integrableOn_unitBall p.continuous).norm.mul_const _
     · refine ae_restrict_of_forall_mem measurableSet_ball fun z hz ↦ ?_
       rw [mem_ball_zero_iff] at hz
       rw [norm_mul, Complex.norm_conj]
@@ -190,15 +192,13 @@ private theorem setIntegral_eval_mul_conj_bergmanKernel (p : ℂ[X]) {w : ℂ} (
       refine (norm_sum_le _ _).trans ?_
       refine le_trans (Finset.sum_le_sum fun k _ ↦ ?_)
         (hs.sum_le_tsum (Finset.range (n + 1)) fun k _ ↦ by positivity)
-      have h1 : ‖(k : ℂ) + 1‖ = (k : ℝ) + 1 := by
-        exact_mod_cast Complex.norm_natCast (k + 1)
-      rw [norm_mul, h1, norm_pow, norm_mul, Complex.norm_conj]
+      rw [norm_mul, norm_natCast_add_one, norm_pow, norm_mul, Complex.norm_conj]
       gcongr
       exact mul_le_of_le_one_left (norm_nonneg _) hz.le
     · refine ae_restrict_of_forall_mem measurableSet_ball fun z hz ↦ ?_
       rw [mem_ball_zero_iff] at hz
       exact ((Complex.continuous_conj.tendsto _).comp
-        (tendsto_bergmanKernelN_aux hz hw)).const_mul _
+        (tendsto_bergmanKernelN hz hw)).const_mul _
   refine tendsto_nhds_unique hlim (tendsto_const_nhds.congr' ?_)
   filter_upwards [eventually_ge_atTop p.natDegree] with n hn
   rw [bergmanKernelN_reproducing hn w,
@@ -255,29 +255,58 @@ private theorem bounds_of_setLIntegral_sq_le {g : ℂ → ℂ} (hgd : Differenti
     linarith
   exact ⟨hval, hgi, hg1⟩
 
+private lemma norm_bergmanKernel_le {z w : ℂ} (hz : ‖z‖ < 1) (hw : ‖w‖ < 1) :
+    ‖bergmanKernel z w‖ ≤ ((1 - ‖w‖) ^ 2)⁻¹ := by
+  have : 0 < 1 - ‖w‖ := sub_pos.2 hw
+  have h1 : 1 - ‖w‖ ≤ ‖1 - z * conj w‖ := by
+    refine le_trans ?_ (norm_sub_norm_le _ _)
+    rw [norm_one, norm_mul, Complex.norm_conj]
+    nlinarith [norm_nonneg w]
+  rw [bergmanKernel, norm_div, norm_one, norm_pow, one_div]
+  gcongr
+
+/-- The defect in the reproducing formula of `k` for a holomorphic `g` with `∫_𝔻 |g|² ≤ π t²`
+is at most a multiple of `t`. -/
+private lemma norm_reproducing_defect_le {g : ℂ → ℂ} (hgd : DifferentiableOn ℂ g (ball 0 1))
+    {t : ℝ} (ht0 : 0 < t)
+    (hgL : ∫⁻ z in ball (0 : ℂ) 1, ENNReal.ofReal (‖g z‖ ^ 2) ≤
+      ENNReal.ofReal (Real.pi * t ^ 2)) {w : ℂ} (hw : ‖w‖ < 1) :
+    ‖g w - (Real.pi : ℂ)⁻¹ * ∫ z in ball (0 : ℂ) 1, g z * conj (bergmanKernel z w)‖ ≤
+      t * (1 / (1 - ‖w‖) + ((1 - ‖w‖) ^ 2)⁻¹) := by
+  have hπ := Real.pi_pos
+  set M : ℝ := ((1 - ‖w‖) ^ 2)⁻¹
+  obtain ⟨hval, hgi, hg1⟩ := bounds_of_setLIntegral_sq_le hgd ht0 hgL hw
+  have hI : ‖∫ z in ball (0 : ℂ) 1, g z * conj (bergmanKernel z w)‖ ≤ Real.pi * t * M := by
+    refine (norm_integral_le_of_norm_le (hgi.norm.mul_const M)
+      (ae_restrict_of_forall_mem measurableSet_ball fun z hz ↦ ?_)).trans ?_
+    · rw [norm_mul, Complex.norm_conj]
+      exact mul_le_mul_of_nonneg_left (norm_bergmanKernel_le (mem_ball_zero_iff.1 hz) hw)
+        (norm_nonneg _)
+    · rw [integral_mul_const]
+      gcongr
+  have h2 : ‖(Real.pi : ℂ)⁻¹ * ∫ z in ball (0 : ℂ) 1, g z * conj (bergmanKernel z w)‖ ≤
+      t * M := by
+    rw [norm_mul, norm_inv, Complex.norm_of_nonneg hπ.le, inv_mul_le_iff₀ hπ, ← mul_assoc]
+    exact hI
+  refine (norm_sub_le _ _).trans ((add_le_add hval h2).trans_eq ?_)
+  ring
+
 /-- `k` is the reproducing kernel of the Bergman space. -/
 theorem bergmanKernel_reproducing {f : ℂ → ℂ} (hf : MemBergman f) {w : ℂ} (hw : ‖w‖ < 1) :
     f w = (Real.pi : ℂ)⁻¹ * ∫ z in ball (0 : ℂ) 1, f z * conj (bergmanKernel z w) := by
   have hπ := Real.pi_pos
-  set M : ℝ := ((1 - ‖w‖) ^ 2)⁻¹ with hM
+  set M : ℝ := ((1 - ‖w‖) ^ 2)⁻¹
   have : 0 < 1 - ‖w‖ := sub_pos.2 hw
-  have hM0 : 0 < M := by positivity
-  have hbound : ∀ z ∈ ball (0 : ℂ) 1, ‖conj (bergmanKernel z w)‖ ≤ M := by
-    intro z hz
-    rw [mem_ball_zero_iff] at hz
-    have h1 : 1 - ‖w‖ ≤ ‖1 - z * conj w‖ := by
-      refine le_trans ?_ (norm_sub_norm_le _ _)
-      rw [norm_one, norm_mul, Complex.norm_conj]
-      nlinarith [norm_nonneg w]
-    rw [Complex.norm_conj, bergmanKernel, norm_div, norm_one, norm_pow, one_div, hM]
-    gcongr
+  have hbound : ∀ z ∈ ball (0 : ℂ) 1, ‖conj (bergmanKernel z w)‖ ≤ M := fun z hz ↦ by
+    rw [Complex.norm_conj]
+    exact norm_bergmanKernel_le (mem_ball_zero_iff.1 hz) hw
   have hKm : AEStronglyMeasurable (fun z ↦ conj (bergmanKernel z w))
       (volume.restrict (ball (0 : ℂ) 1)) := by
     refine Measurable.aestronglyMeasurable ?_
     unfold bergmanKernel
     fun_prop
   refine eq_of_forall_dist_le fun δ hδ ↦ ?_
-  set t : ℝ := δ / (1 / (1 - ‖w‖) + M) with ht
+  set t : ℝ := δ / (1 / (1 - ‖w‖) + M)
   have ht0 : 0 < t := by positivity
   obtain ⟨p, hp⟩ := exists_polynomial_bergmanSq_sub_lt hf (pow_pos ht0 2)
   set g : ℂ → ℂ := fun z ↦ f z - p.eval z with hg
@@ -290,37 +319,22 @@ theorem bergmanKernel_reproducing {f : ℂ → ℂ} (hf : MemBergman f) {w : ℂ
     rw [bergmanSq, ENNReal.mul_inv_cancel_left h0 ENNReal.ofReal_ne_top,
       ← ENNReal.ofReal_mul hπ.le] at h
     simpa only [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm] using h
-  obtain ⟨hval, hgi, hg1⟩ := bounds_of_setLIntegral_sq_le hgd ht0 hgL hw
-  have hpi : IntegrableOn (fun z ↦ p.eval z) (ball 0 1) :=
-    ((p.continuous.continuousOn).integrableOn_compact
-      (isCompact_closedBall (0 : ℂ) 1)).mono_set ball_subset_closedBall
+  have hgi : IntegrableOn g (ball 0 1) := (bounds_of_setLIntegral_sq_le hgd ht0 hgL hw).2.1
   have hgK : IntegrableOn (fun z ↦ g z * conj (bergmanKernel z w)) (ball 0 1) :=
     hgi.mul_bdd hKm (ae_restrict_of_forall_mem measurableSet_ball hbound)
   have hpK : IntegrableOn (fun z ↦ p.eval z * conj (bergmanKernel z w)) (ball 0 1) :=
-    hpi.mul_bdd hKm (ae_restrict_of_forall_mem measurableSet_ball hbound)
+    (integrableOn_unitBall p.continuous).mul_bdd hKm
+      (ae_restrict_of_forall_mem measurableSet_ball hbound)
   have hsplit : ∫ z in ball (0 : ℂ) 1, f z * conj (bergmanKernel z w) =
       (∫ z in ball (0 : ℂ) 1, g z * conj (bergmanKernel z w)) +
         (Real.pi : ℂ) * p.eval w := by
     rw [← setIntegral_eval_mul_conj_bergmanKernel p hw, ← integral_add hgK hpK]
     exact integral_congr_ae (.of_forall fun z ↦ by simp only [hg]; ring)
-  have hI : ‖∫ z in ball (0 : ℂ) 1, g z * conj (bergmanKernel z w)‖ ≤ Real.pi * t * M := by
-    refine (norm_integral_le_of_norm_le (hgi.norm.mul_const M)
-      (ae_restrict_of_forall_mem measurableSet_ball fun z hz ↦ ?_)).trans ?_
-    · rw [norm_mul]
-      exact mul_le_mul_of_nonneg_left (hbound z hz) (norm_nonneg _)
-    · rw [integral_mul_const]
-      gcongr
   have hfw : f w = g w + p.eval w := by simp [hg]
   rw [dist_eq_norm, hsplit, hfw, mul_add,
     inv_mul_cancel_left₀ (Complex.ofReal_ne_zero.2 hπ.ne'), add_sub_add_right_eq_sub]
-  refine (norm_sub_le _ _).trans ?_
-  have h2 : ‖(Real.pi : ℂ)⁻¹ * ∫ z in ball (0 : ℂ) 1, g z * conj (bergmanKernel z w)‖ ≤
-      t * M := by
-    rw [norm_mul, norm_inv, Complex.norm_of_nonneg hπ.le, inv_mul_le_iff₀ hπ, ← mul_assoc]
-    exact hI
-  refine (add_le_add hval h2).trans (le_of_eq ?_)
-  rw [ht]
-  field_simp
+  refine (norm_reproducing_defect_le hgd ht0 hgL hw).trans_eq ?_
+  exact div_mul_cancel₀ δ (by positivity)
 
 private theorem bergmanKernelN_self (n : ℕ) (z : ℂ) :
     bergmanKernelN n z z =
@@ -372,11 +386,6 @@ theorem norm_bergmanKernelN_self_le_bergmanKernel (n : ℕ) {z : ℂ} (hz : ‖z
   have h2 : (0 : ℝ) ≤ ‖z‖ ^ (2 * (n + 1)) := by positivity
   nlinarith [mul_le_mul_of_nonneg_left h1 (by positivity : (0 : ℝ) ≤ n + 1)]
 
-/-- `kₙ → k` pointwise in the disc. -/
-theorem tendsto_bergmanKernelN {z w : ℂ} (hz : ‖z‖ < 1) (hw : ‖w‖ < 1) :
-    Tendsto (fun n ↦ bergmanKernelN n z w) atTop (𝓝 (bergmanKernel z w)) := by
-  exact tendsto_bergmanKernelN_aux hz hw
-
 /-- The normalized kernel is a polynomial of degree at most `n`. -/
 theorem exists_polynomial_eq_normKernelN (n : ℕ) (w : ℂ) :
     ∃ p : ℂ[X], p.natDegree ≤ n ∧ ∀ z, p.eval z = normKernelN n z w := by
@@ -402,8 +411,7 @@ private theorem bergmanSq_of_hasSum_ofReal {a : ℕ → ℂ} {f : ℂ → ℂ}
 
 private theorem norm_coeff_bergmanKernel (k : ℕ) (w : ℂ) :
     ‖((k : ℂ) + 1) * conj w ^ k‖ = ((k : ℝ) + 1) * ‖w‖ ^ k := by
-  have h : ‖(k : ℂ) + 1‖ = (k : ℝ) + 1 := by exact_mod_cast Complex.norm_natCast (k + 1)
-  rw [norm_mul, h, norm_pow, Complex.norm_conj]
+  rw [norm_mul, norm_natCast_add_one, norm_pow, Complex.norm_conj]
 
 /-- The normalized kernel has norm `1`. -/
 theorem bergmanSq_normKernelN (n : ℕ) (w : ℂ) : bergmanSq (fun z ↦ normKernelN n z w) = 1 := by
@@ -477,12 +485,6 @@ theorem bergmanSq_bergmanKernel {w : ℂ} (hw : ‖w‖ < 1) :
 /-- The pointwise estimate `|p(w)|² ≤ kₙ(w, w) ‖p‖²`. -/
 theorem enorm_eval_sq_le {n : ℕ} {p : ℂ[X]} (hp : p.natDegree ≤ n) (w : ℂ) :
     ‖p.eval w‖ₑ ^ 2 ≤ ‖bergmanKernelN n w w‖ₑ * bergmanSq fun z ↦ p.eval z := by
-  have hsum : ∑ k ∈ Finset.range (p.natDegree + 1), ‖p.coeff k‖ ^ 2 / ((k : ℝ) + 1) =
-      ∑ k ∈ Finset.range (n + 1), ‖p.coeff k‖ ^ 2 / ((k : ℝ) + 1) := by
-    refine Finset.sum_subset (Finset.range_mono (by omega)) fun k _ hk ↦ ?_
-    rw [Finset.mem_range] at hk
-    rw [p.coeff_eq_zero_of_natDegree_lt (by omega)]
-    simp
   have hnorm : ‖p.eval w‖ ≤ ∑ k ∈ Finset.range (n + 1), ‖p.coeff k‖ * ‖w‖ ^ k := by
     rw [p.eval_eq_sum_range' (Nat.lt_succ_of_le hp) w]
     exact (norm_sum_le _ _).trans_eq (Finset.sum_congr rfl fun k _ ↦ by
@@ -494,7 +496,7 @@ theorem enorm_eval_sq_le {n : ℕ} {p : ℂ[X]} (hp : p.natDegree ≤ n) (w : �
       (fun k _ ↦ by positivity) fun k _ ↦ le_of_eq ?_
     rw [mul_pow, ← pow_mul, mul_comm k 2]
     field_simp
-  rw [bergmanSq_eval, hsum, ← ofReal_norm, ← ofReal_norm (bergmanKernelN n w w),
+  rw [bergmanSq_eval_of_le p hp, ← ofReal_norm, ← ofReal_norm (bergmanKernelN n w w),
     norm_bergmanKernelN_self, ← ENNReal.ofReal_pow (norm_nonneg _),
     ← ENNReal.ofReal_mul (Finset.sum_nonneg fun k _ ↦ by positivity)]
   refine ENNReal.ofReal_le_ofReal ?_
@@ -528,6 +530,43 @@ private theorem monotoneOn_kernelTail (n : ℕ) :
     have h2 : (0 : ℝ) ≤ s := hs.1.le
     positivity
 
+/-- The estimate of the tail `q(1 - γ/n)` in (13), for every `n ≥ γ`. -/
+private lemma kernelTail_le {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hγn : γ ≤ n) :
+    (n + 2) * ((1 - γ / n) ^ 2) ^ (n + 1) - (n + 1) * ((1 - γ / n) ^ 2) ^ (n + 2) ≤
+      Real.exp (-(2 * γ)) * (1 + 2 * γ) := by
+  have hn0 : (0 : ℝ) < n := hγ.trans_le hγn
+  set x : ℝ := γ / n with hx
+  have hx0 : 0 < x := div_pos hγ hn0
+  have hx1 : x ≤ 1 := (div_le_one hn0).2 hγn
+  have e : (n + 2) * ((1 - x) ^ 2) ^ (n + 1) - (n + 1) * ((1 - x) ^ 2) ^ (n + 2) =
+      ((1 - x) ^ n) ^ 2 * ((1 - x) ^ 2 * (n + 2 - (n + 1) * (1 - x) ^ 2)) := by
+    generalize 1 - x = y
+    simp only [← pow_mul]
+    ring
+  have h1 : ((1 - x) ^ n) ^ 2 ≤ Real.exp (-(2 * γ)) := by
+    have h := pow_le_pow_left₀ (pow_nonneg (sub_nonneg.2 hx1) n)
+      (Real.one_sub_div_pow_le_exp_neg hγn) 2
+    rw [← Real.exp_natCast_mul] at h
+    simpa [hx] using h
+  have hnx : (n : ℝ) * x = γ := by rw [hx]; field_simp
+  have h2 : (1 - x) ^ 2 * (n + 2 - (n + 1) * (1 - x) ^ 2) ≤ 1 + 2 * γ := by
+    have e2 : (1 - x) ^ 2 * (n + 2 - (n + 1) * (1 - x) ^ 2) =
+        (1 - x) ^ 2 * (2 - (1 - x) ^ 2) + (1 - x) ^ 2 * (γ * (2 - x)) := by
+      rw [← hnx]; ring
+    have h3 : (1 - x) ^ 2 * (2 - (1 - x) ^ 2) ≤ 1 := by
+      nlinarith [sq_nonneg ((1 - x) ^ 2 - 1)]
+    have h4 : (1 - x) ^ 2 * (γ * (2 - x)) ≤ 1 * (2 * γ) := by
+      refine mul_le_mul (pow_le_one₀ (by linarith) (by linarith)) ?_
+        (mul_nonneg hγ.le (by linarith)) zero_le_one
+      nlinarith
+    linarith
+  have h5 : 0 ≤ (1 - x) ^ 2 * (n + 2 - (n + 1) * (1 - x) ^ 2) := by
+    refine mul_nonneg (sq_nonneg _) ?_
+    have : (1 - x) ^ 2 ≤ 1 := pow_le_one₀ (by linarith) (by linarith)
+    nlinarith
+  rw [e]
+  exact mul_le_mul h1 h2 h5 (Real.exp_pos _).le
+
 /-- **Lemma 2.2 (i)**: in the bulk the kernel of `𝒫ₙ` is comparable with the kernel of the whole
 space. The paper asks for `n ≥ n_γ`; this is not needed. -/
 theorem lemma2_2_i {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 1 ≤ n) {z : ℂ} (hz : ‖z‖ ≤ 1 - γ / n) :
@@ -548,41 +587,15 @@ theorem lemma2_2_i {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 1 ≤ n) {z : ℂ} 
       ⟨by positivity, pow_le_one₀ (by linarith) (by linarith)⟩
       (pow_le_pow_left₀ (norm_nonneg _) hz 2)
   have htail : (n + 2) * ((1 - x) ^ 2) ^ (n + 1) - (n + 1) * ((1 - x) ^ 2) ^ (n + 2) ≤
-      Real.exp (-(2 * γ)) * (1 + 2 * γ) := by
-    have e : (n + 2) * ((1 - x) ^ 2) ^ (n + 1) - (n + 1) * ((1 - x) ^ 2) ^ (n + 2) =
-        ((1 - x) ^ n) ^ 2 * ((1 - x) ^ 2 * (n + 2 - (n + 1) * (1 - x) ^ 2)) := by
-      generalize 1 - x = y
-      simp only [← pow_mul]
-      ring
-    have h1 : ((1 - x) ^ n) ^ 2 ≤ Real.exp (-(2 * γ)) := by
-      have h := pow_le_pow_left₀ (pow_nonneg (sub_nonneg.2 hx1) n) (pow_le_exp_neg hγn) 2
-      rw [← Real.exp_natCast_mul] at h
-      simpa [hx] using h
-    have hnx : (n : ℝ) * x = γ := by rw [hx]; field_simp
-    have h2 : (1 - x) ^ 2 * (n + 2 - (n + 1) * (1 - x) ^ 2) ≤ 1 + 2 * γ := by
-      have e2 : (1 - x) ^ 2 * (n + 2 - (n + 1) * (1 - x) ^ 2) =
-          (1 - x) ^ 2 * (2 - (1 - x) ^ 2) + (1 - x) ^ 2 * (γ * (2 - x)) := by
-        rw [← hnx]; ring
-      have h3 : (1 - x) ^ 2 * (2 - (1 - x) ^ 2) ≤ 1 := by
-        nlinarith [sq_nonneg ((1 - x) ^ 2 - 1)]
-      have h4 : (1 - x) ^ 2 * (γ * (2 - x)) ≤ 1 * (2 * γ) := by
-        refine mul_le_mul (pow_le_one₀ (by linarith) (by linarith)) ?_
-          (mul_nonneg hγ.le (by linarith)) zero_le_one
-        nlinarith
-      linarith
-    have h5 : 0 ≤ (1 - x) ^ 2 * (n + 2 - (n + 1) * (1 - x) ^ 2) := by
-      refine mul_nonneg (sq_nonneg _) ?_
-      have : (1 - x) ^ 2 ≤ 1 := pow_le_one₀ (by linarith) (by linarith)
-      nlinarith
-    rw [e]
-    exact mul_le_mul h1 h2 h5 (Real.exp_pos _).le
+      Real.exp (-(2 * γ)) * (1 + 2 * γ) := kernelTail_le hγ hγn
   have h := one_sub_sq_mul_sum (‖z‖ ^ 2) n
   simp only [← pow_mul (‖z‖) 2] at h hmono
   rw [norm_bergmanKernelN_self, norm_bergmanKernel_self, mul_one_div,
     div_le_iff₀' (pow_pos (sub_pos.2 hr1) 2), h]
   linarith
 
-private theorem kernel_lower {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : γ < n) {z : ℂ}
+/-- The lower bound of Lemma 2.2 (ii) for all `n > γ`. -/
+theorem lemma2_2_ii_lower {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : γ < n) {z : ℂ}
     (hz : z ∈ annulus γ n) :
     Real.exp (-(4 * γ)) / 4 * n ^ 2 ≤ ‖bergmanKernelN n z z‖ := by
   have hn0 : (0 : ℝ) < n := hγ.trans hn
@@ -601,13 +614,8 @@ private theorem kernel_lower {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : γ < n) {
       push_cast
       ring
     nlinarith [mul_le_mul_of_nonneg_left h4 (Real.exp_pos (-(4 * γ))).le]
-  have hpow : Real.exp (-(4 * γ)) ≤ ‖z‖ ^ (2 * n) := by
-    have h := pow_le_pow_left₀ (Real.exp_pos _).le (exp_neg_two_mul_le_pow hγ.le h2) 2
-    rw [← Real.exp_natCast_mul, ← pow_mul, mul_comm n 2] at h
-    refine le_trans (le_of_eq ?_) (h.trans (pow_le_pow_left₀ hx hz.1 _))
-    congr 1
-    push_cast
-    ring
+  have hpow : Real.exp (-(4 * γ)) ≤ ‖z‖ ^ (2 * n) :=
+    (exp_neg_four_mul_le_pow hγ.le h2).trans (pow_le_pow_left₀ hx hz.1 _)
   have hterm : ∀ k ∈ Finset.Ico ((n + 1) / 2) (n + 1),
       (n : ℝ) / 2 * Real.exp (-(4 * γ)) ≤ ((k : ℝ) + 1) * ‖z‖ ^ (2 * k) := by
     intro k hk
@@ -635,15 +643,9 @@ theorem lemma2_2_ii {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : max γ 3 < n) {z :
     Real.exp (-(4 * γ)) / 4 * n ^ 2 ≤ ‖bergmanKernelN n z z‖ ∧ ‖bergmanKernelN n z z‖ ≤ n ^ 2 := by
   have hγn : γ < n := (le_max_left _ _).trans_lt hn
   have h3 : 3 < n := by exact_mod_cast (le_max_right γ 3).trans_lt hn
-  refine ⟨kernel_lower hγ hγn hz, (norm_bergmanKernelN_self_le n hz.2.le).trans ?_⟩
+  refine ⟨lemma2_2_ii_lower hγ hγn hz, (norm_bergmanKernelN_self_le n hz.2.le).trans ?_⟩
   have h4 : (4 : ℝ) ≤ n := by exact_mod_cast h3
   nlinarith
-
-/-- The lower bound of Lemma 2.2 (ii) for all `n > γ`. -/
-theorem lemma2_2_ii_lower {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : γ < n) {z : ℂ}
-    (hz : z ∈ annulus γ n) :
-    Real.exp (-(4 * γ)) / 4 * n ^ 2 ≤ ‖bergmanKernelN n z z‖ := by
-  exact kernel_lower hγ hn hz
 
 /-! ### Lemma 2.3 -/
 
@@ -682,7 +684,7 @@ private theorem kernelError_le {γ t : ℝ} (hγ : 1 ≤ γ) {N : ℕ} (hN : γ 
   have hmono : t ^ N - t ^ (N + 2) ≤ t₀ ^ N - t₀ ^ (N + 2) :=
     monotoneOn_pow_mul_one_sub_sq hN1 hcond ⟨ht, htγ⟩ ⟨ht₀0, le_rfl⟩ htγ
   have hpt : t ^ N ≤ t₀ ^ N := pow_le_pow_left₀ ht htγ N
-  have hexp : t₀ ^ N ≤ Real.exp (-γ) := pow_le_exp_neg hN.le
+  have hexp : t₀ ^ N ≤ Real.exp (-γ) := Real.one_sub_div_pow_le_exp_neg hN.le
   have hsq : (N : ℝ) * (1 - t₀ ^ 2) ≤ 2 * γ := by
     have : (N : ℝ) * (1 - t₀) = γ := by linear_combination -hNt
     have h1 : t₀ ≤ 1 := by
@@ -699,12 +701,12 @@ private theorem kernelError_le {γ t : ℝ} (hγ : 1 ≤ γ) {N : ℕ} (hN : γ 
   have h2 := mul_le_mul_of_nonneg_left hmono hN0.le
   linarith
 
-/-- The kernel `kₙ(z, w)` near the diagonal, when the error term (15) is at most `η`. -/
-private theorem norm_bergmanKernelN_near {n : ℕ} {w z : ℂ} (hw : ‖w‖ < 1)
-    (hz : z ∈ ball w ((1 - ‖w‖ ^ 2) / 2)) {η : ℝ}
-    (hη : ‖w‖ ^ (n + 1) * ((n + 1 : ℕ) * (3 * (1 - ‖w‖ ^ 2) / 2) + 1) ≤ η) :
-    4 / 9 * (1 - η) / (1 - ‖w‖ ^ 2) ^ 2 ≤ ‖bergmanKernelN n z w‖ ∧
-      ‖bergmanKernelN n z w‖ ≤ 4 * (1 + η) / (1 - ‖w‖ ^ 2) ^ 2 := by
+/-- The estimate (14): for `|z - w| < (1 - |w|²)/2` the point `z` is in the disc and
+`|1 - z w̄|` is comparable with `1 - |w|²`. -/
+private lemma norm_one_sub_mul_conj_of_mem_ball {w z : ℂ} (hw : ‖w‖ < 1)
+    (hz : z ∈ ball w ((1 - ‖w‖ ^ 2) / 2)) :
+    ‖z‖ < 1 ∧ (1 - ‖w‖ ^ 2) / 2 ≤ ‖1 - z * conj w‖ ∧
+      ‖1 - z * conj w‖ ≤ 3 * (1 - ‖w‖ ^ 2) / 2 := by
   set s : ℝ := 1 - ‖w‖ ^ 2 with hs
   have hs0 : 0 < s := sub_pos.2 (pow_lt_one₀ (norm_nonneg _) hw two_ne_zero)
   rw [mem_ball_iff_norm] at hz
@@ -712,11 +714,6 @@ private theorem norm_bergmanKernelN_near {n : ℕ} {w z : ℂ} (hw : ‖w‖ < 1
     have h := norm_le_norm_add_norm_sub' z w
     nlinarith [sq_nonneg (1 - ‖w‖)]
   set u : ℂ := z * conj w with hu
-  have hu1 : u ≠ 1 := by
-    intro h
-    have := norm_mul_conj_lt_one hz1 hw
-    rw [← hu, h, norm_one] at this
-    exact lt_irrefl _ this
   have hdiff : ‖(1 - u) - (s : ℂ)‖ ≤ s / 2 := by
     have e : (1 - u) - (s : ℂ) = conj w * (w - z) := by
       rw [hs, hu]
@@ -726,14 +723,30 @@ private theorem norm_bergmanKernelN_near {n : ℕ} {w z : ℂ} (hw : ‖w‖ < 1
     rw [e, norm_mul, Complex.norm_conj, norm_sub_rev]
     exact (mul_le_of_le_one_left (norm_nonneg _) hw.le).trans hz.le
   have hsn : ‖(s : ℂ)‖ = s := Complex.norm_of_nonneg hs0.le
-  have hlo : s / 2 ≤ ‖1 - u‖ := by
-    have h := norm_le_norm_add_norm_sub' (s : ℂ) (1 - u)
+  refine ⟨hz1, ?_, ?_⟩
+  · have h := norm_le_norm_add_norm_sub' (s : ℂ) (1 - u)
     rw [hsn, norm_sub_rev (s : ℂ)] at h
     linarith
-  have hhi : ‖1 - u‖ ≤ 3 * s / 2 := by
-    have h := norm_le_norm_add_norm_sub' (1 - u) (s : ℂ)
+  · have h := norm_le_norm_add_norm_sub' (1 - u) (s : ℂ)
     rw [hsn] at h
     linarith
+
+/-- The kernel `kₙ(z, w)` near the diagonal, when the error term (15) is at most `η`. -/
+private theorem norm_bergmanKernelN_near {n : ℕ} {w z : ℂ} (hw : ‖w‖ < 1)
+    (hz : z ∈ ball w ((1 - ‖w‖ ^ 2) / 2)) {η : ℝ}
+    (hη : ‖w‖ ^ (n + 1) * ((n + 1 : ℕ) * (3 * (1 - ‖w‖ ^ 2) / 2) + 1) ≤ η) :
+    4 / 9 * (1 - η) / (1 - ‖w‖ ^ 2) ^ 2 ≤ ‖bergmanKernelN n z w‖ ∧
+      ‖bergmanKernelN n z w‖ ≤ 4 * (1 + η) / (1 - ‖w‖ ^ 2) ^ 2 := by
+  set s : ℝ := 1 - ‖w‖ ^ 2 with hs
+  have hs0 : 0 < s := sub_pos.2 (pow_lt_one₀ (norm_nonneg _) hw two_ne_zero)
+  obtain ⟨hz1, hlo, hhi⟩ := norm_one_sub_mul_conj_of_mem_ball hw hz
+  rw [← hs] at hlo hhi
+  set u : ℂ := z * conj w with hu
+  have hu1 : u ≠ 1 := by
+    intro h
+    have := norm_mul_conj_lt_one hz1 hw
+    rw [← hu, h, norm_one] at this
+    exact lt_irrefl _ this
   set E : ℂ := u ^ (n + 1) * ((n + 1 : ℕ) * (1 - u) + 1) with hE
   have hEle : ‖E‖ ≤ η := by
     refine le_trans ?_ hη
@@ -971,7 +984,6 @@ private theorem norm_bergmanKernelN_sub_self_le {n : ℕ} (hn : 1 ≤ n) {w z : 
         ((k : ℝ) + 1) * k * (3 * (ε / n)) := by
     intro k hk
     rw [Finset.mem_range_succ_iff] at hk
-    have h1 : ‖(k : ℂ) + 1‖ = (k : ℝ) + 1 := by exact_mod_cast Complex.norm_natCast (k + 1)
     have hpow : ‖z ^ k - w ^ k‖ ≤ k * (3 * (ε / n)) := by
       have hsum : ‖∑ i ∈ Finset.range k, z ^ i * w ^ (k - 1 - i)‖ ≤ k * 3 := by
         refine (norm_sum_le _ _).trans ?_
@@ -986,8 +998,8 @@ private theorem norm_bergmanKernelN_sub_self_le {n : ℕ} (hn : 1 ≤ n) {w z : 
       rw [← geom_sum₂_mul z w k, norm_mul]
       refine (mul_le_mul hsum hz.le (norm_nonneg _) (by positivity)).trans_eq ?_
       ring
-    rw [← mul_sub, mul_pow, mul_pow, ← sub_mul, norm_mul, norm_mul, h1, norm_pow,
-      Complex.norm_conj, mul_assoc ((k : ℝ) + 1)]
+    rw [← mul_sub, mul_pow, mul_pow, ← sub_mul, norm_mul, norm_mul, norm_natCast_add_one,
+      norm_pow, Complex.norm_conj, mul_assoc ((k : ℝ) + 1)]
     refine mul_le_mul_of_nonneg_left ?_ (by positivity)
     exact (mul_le_of_le_one_right (norm_nonneg _)
       (pow_le_one₀ (norm_nonneg _) hw.le)).trans hpow
@@ -1009,6 +1021,41 @@ private theorem norm_bergmanKernelN_sub_self_le {n : ℕ} (hn : 1 ≤ n) {w z : 
   have h : ((n : ℝ) + 1) * (n + 2) ≤ 6 * n ^ 2 := by nlinarith
   exact (mul_le_mul_of_nonneg_left h hε0).trans_eq (by ring)
 
+/-- The last step of Lemma 2.3 (ii): if `K` is comparable with `n²` and `x` is close to `K`, then
+`x / √K` is comparable with `n`. -/
+private lemma div_sqrt_bounds {E n K x δ : ℝ} (hE0 : 0 < E) (hE1 : E ≤ 1) (hn0 : 0 < n)
+    (hKlo : (E * n / 2) ^ 2 ≤ K) (hKhi : K ≤ (2 * n) ^ 2) (hδ : 8 * δ ≤ E ^ 2 * n ^ 2)
+    (hx : |x - K| ≤ δ) : n / max 3 (4 / E) ≤ x / √K ∧ x / √K ≤ max 3 (4 / E) * n := by
+  have hq0 : 0 < E * n / 2 := by positivity
+  set q : ℝ := √K with hq
+  have hqlo : E * n / 2 ≤ q := Real.le_sqrt_of_sq_le hKlo
+  have hqhi : q ≤ 2 * n := (Real.sqrt_le_left (by positivity)).2 hKhi
+  have hqpos : 0 < q := hq0.trans_le hqlo
+  have hqq : q ^ 2 = K := Real.sq_sqrt ((sq_nonneg _).trans hKlo)
+  have herr : δ ≤ E * n / 4 * q := by
+    have h2 := mul_le_mul_of_nonneg_left hqlo (show 0 ≤ E * n / 4 by positivity)
+    nlinarith
+  rw [abs_le] at hx
+  constructor
+  · have h1 : n / max 3 (4 / E) ≤ E * n / 4 := by
+      refine (div_le_div_of_nonneg_left hn0.le (by positivity) (le_max_right _ _)).trans_eq ?_
+      field_simp
+    refine h1.trans ?_
+    rw [le_div_iff₀ hqpos]
+    have h2 := mul_le_mul_of_nonneg_right
+      (show E * n / 4 ≤ q - E * n / 4 by linarith) hqpos.le
+    nlinarith
+  · have h1 : 3 * n ≤ max 3 (4 / E) * n :=
+      mul_le_mul_of_nonneg_right (le_max_left _ _) hn0.le
+    refine le_trans ?_ h1
+    rw [div_le_iff₀ hqpos]
+    have : E * n / 4 ≤ n / 4 := by
+      have := mul_le_mul_of_nonneg_right hE1 hn0.le
+      linarith
+    have h3 := mul_le_mul_of_nonneg_right
+      (show q + E * n / 4 ≤ 3 * n by linarith) hqpos.le
+    nlinarith
+
 /-- **Lemma 2.3 (ii)**: near the boundary the normalized kernel is comparable with `n` in discs of
 radius `ε / n`. -/
 theorem lemma2_3_ii {γ : ℝ} (hγ : 0 < γ) :
@@ -1028,54 +1075,23 @@ theorem lemma2_3_ii {γ : ℝ} (hγ : 0 < γ) :
   have hdiff := norm_bergmanKernelN_sub_self_le (by exact_mod_cast hn1) hw.2
     (show ε ≤ 1 from min_le_left _ _) hz
   have hKlo : (E * n / 2) ^ 2 ≤ K := by
-    refine le_trans (le_of_eq ?_) (kernel_lower hγ hn hw)
+    refine le_trans (le_of_eq ?_) (lemma2_2_ii_lower hγ hn hw)
     have e : Real.exp (-(4 * γ)) = E ^ 2 := by
       rw [hE, ← Real.exp_natCast_mul]; congr 1; push_cast; ring
     rw [e]; ring
   have hKhi : K ≤ (2 * n) ^ 2 := by
     refine (norm_bergmanKernelN_self_le n hw.2.le).trans ?_
     nlinarith
-  set q : ℝ := √K with hq
-  have hq0 : 0 ≤ E * n / 2 := by positivity
-  have hqlo : E * n / 2 ≤ q := Real.le_sqrt_of_sq_le hKlo
-  have hqhi : q ≤ 2 * n := (Real.sqrt_le_left (by positivity)).2 hKhi
-  have hqpos : 0 < q := (by positivity : 0 < E * n / 2).trans_le hqlo
-  have hqq : q ^ 2 = K := Real.sq_sqrt (norm_nonneg _)
-  have herr : 6 * ε * n ^ 2 ≤ E * n / 4 * q := by
-    have h1 : 48 * ε ≤ E ^ 2 := by
-      linarith [min_le_right (1 : ℝ) (E ^ 2 / 48), hε]
-    have h2 := mul_le_mul_of_nonneg_left hqlo (show 0 ≤ E * n / 4 by positivity)
-    nlinarith [mul_le_mul_of_nonneg_right h1 (sq_nonneg (n : ℝ))]
-  have hκ : ‖normKernelN n z w‖ = ‖bergmanKernelN n z w‖ / q := by
+  have hκ : ‖normKernelN n z w‖ = ‖bergmanKernelN n z w‖ / √K := by
     rw [normKernelN, norm_div, Complex.norm_of_nonneg (Real.sqrt_nonneg _)]
   rw [hKeq] at hdiff
-  have hlo : K - 6 * ε * n ^ 2 ≤ ‖bergmanKernelN n z w‖ := by
-    have h := norm_le_norm_add_norm_sub' (K : ℂ) (bergmanKernelN n z w)
-    rw [Complex.norm_of_nonneg (norm_nonneg _), norm_sub_rev] at h
-    linarith
-  have hhi : ‖bergmanKernelN n z w‖ ≤ K + 6 * ε * n ^ 2 := by
-    have h := norm_le_norm_add_norm_sub' (bergmanKernelN n z w) (K : ℂ)
-    rw [Complex.norm_of_nonneg (norm_nonneg _)] at h
-    linarith
   rw [hκ]
-  constructor
-  · have h1 : (n : ℝ) / max 3 (4 / E) ≤ E * n / 4 := by
-      refine (div_le_div_of_nonneg_left hn0.le (by positivity) (le_max_right _ _)).trans_eq ?_
-      field_simp
-    refine h1.trans ?_
-    rw [le_div_iff₀ hqpos]
-    have h2 := mul_le_mul_of_nonneg_right
-      (show E * n / 4 ≤ q - E * n / 4 by linarith) hqpos.le
-    nlinarith
-  · have h1 : 3 * (n : ℝ) ≤ max 3 (4 / E) * n :=
-      mul_le_mul_of_nonneg_right (le_max_left _ _) hn0.le
-    refine le_trans ?_ h1
-    rw [div_le_iff₀ hqpos]
-    have : E * n / 4 ≤ n / 4 := by
-      have := mul_le_mul_of_nonneg_right hE1 hn0.le
-      linarith
-    have h3 := mul_le_mul_of_nonneg_right
-      (show q + E * n / 4 ≤ 3 * n by linarith) hqpos.le
-    nlinarith
+  have hx : |‖bergmanKernelN n z w‖ - K| ≤ 6 * ε * n ^ 2 := by
+    have h := (abs_norm_sub_norm_le (bergmanKernelN n z w) (K : ℂ)).trans hdiff
+    rwa [Complex.norm_of_nonneg (norm_nonneg _ : 0 ≤ K)] at h
+  refine div_sqrt_bounds hE0 hE1 hn0 hKlo hKhi ?_ hx
+  have h1 : 48 * ε ≤ E ^ 2 := by
+    linarith [min_le_right (1 : ℝ) (E ^ 2 / 48), hε]
+  nlinarith [mul_le_mul_of_nonneg_right h1 (sq_nonneg (n : ℝ))]
 
 end MZPolynomials

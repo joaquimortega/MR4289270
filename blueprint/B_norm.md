@@ -10,8 +10,15 @@
 7. **Density**: `f` has a Taylor series `∑ a_k z^k` in `𝔻` (`DifferentiableOn.hasFPowerSeriesOnBall` or `Complex.hasSum_taylorSeries_on_ball`). `f - ∑_{k<N}` has the coefficients `a_k`, `k ≥ N`; by (6) its norm is the tail of a finite sum `∑' |a_k|²/(k+1)`, which tends to `0` (`ENNReal.tendsto_tsum_compl_atTop_zero` or `tendsto_sum_nat_add`).
 
 ## Implementation notes (B)
-- Parseval is taken on `AddCircle (2π)` instead of `UnitAddCircle`, so that
-  `AddCircle.lintegral_preimage` gives the integral over `(0, 2π]` without a change of variables.
-- For a disc of radius `R`, the absolute summability of `a_k r^k`, `r < R`, comes from
-  `FormalMultilinearSeries.le_radius_of_tendsto` at some `s ∈ (r, R)`, and the continuity of `f` from
-  `continuousOn_tsum`. The function given to the polar formula is `‖f‖ₑ²` on the disc and `0` outside.
+- There is one Parseval identity on circles, `hasSum_sq_norm_circleAverage` (a power series in a
+  disc, mean over a smaller circle), also used for `H²`. It is proved from the identity for
+  polynomials (`Polynomial.sum_sq_norm_coeff_eq_circleAverage`) applied to the partial sums, and
+  dominated convergence, not through Fourier series on `AddCircle`.
+- For a disc of radius `R`, the absolute summability of `a_k r^k`, `r < R`
+  (`summable_norm_mul_pow_of_hasSum`) comes from `FormalMultilinearSeries.le_radius_of_tendsto` at
+  some `s ∈ (r, R)`, and the continuity of `f` from `continuousOn_tsum`. The function given to the
+  polar formula is `‖f‖ₑ²` on the disc and `0` outside.
+- (8), upper bound: it is `Real.one_sub_div_pow_le_exp_neg` of Mathlib (the lemma `pow_le_exp_neg`
+  is gone). Lower bound: `-x/(1-x) ≤ log (1-x)` and `x ≤ 1/2`.
+- New public helpers: `exp_neg_four_mul_le_pow`, `hasSum_coeff_mul_pow`,
+  `summable_norm_mul_pow_of_hasSum`, `hasSum_sq_norm_circleAverage`, `bergmanSq_eval_of_le`.

@@ -11,8 +11,13 @@ public import MZPolynomials.SampleSum
 /-!
 # Basic facts on the Hardy space
 
-Section 3.1 of the paper: the norm in terms of the coefficients, dilations (30), the kernels (31)
-and (32), and Lemma 3.1. -/
+Section 3.1 of the paper: the norm in terms of the coefficients (29), dilations (30), the kernels
+(31) and (32), and Lemma 3.1.
+
+The norm comes from Parseval's identity on the circles (`hasSum_sq_norm_circleAverage`). For
+Lemma 3.1 the diagonal of the kernel is a geometric sum, increasing in `‖z‖`, so it is enough to
+estimate it at the radii `1 - γ/n` and `(1 - γ/n)⁻¹`.
+-/
 
 public section
 
@@ -31,80 +36,12 @@ degree. -/
 private lemma circleAverage_eq_sum_range {p : ℂ[X]} {n : ℕ} (hp : p.natDegree ≤ n) (ρ : ℝ) :
     Real.circleAverage (fun z ↦ ‖p.eval z‖ ^ 2) 0 ρ =
       ∑ k ∈ Finset.range (n + 1), ‖p.coeff k‖ ^ 2 * ρ ^ (2 * k) := by
-  set q := p.comp (C (ρ : ℂ) * X) with hq
-  have hc (k : ℕ) : ‖q.coeff k‖ ^ 2 = ‖p.coeff k‖ ^ 2 * ρ ^ (2 * k) := by
-    rw [hq, comp_C_mul_X_coeff, norm_mul, norm_pow, Complex.norm_real, Real.norm_eq_abs,
-      mul_pow, ← pow_mul, mul_comm k, pow_mul |ρ|, sq_abs, ← pow_mul]
-  have hsub : q.support ⊆ Finset.range (n + 1) := fun k hk ↦ by
-    rw [Finset.mem_range, Nat.lt_succ_iff]
-    refine le_trans (le_natDegree_of_ne_zero fun h0 ↦ ?_) hp
-    rw [mem_support_iff, hq, comp_C_mul_X_coeff, h0, zero_mul] at hk
-    exact hk rfl
-  rw [circleAverage_eq_dilate, ← Finset.sum_congr rfl fun k _ ↦ hc k,
-    ← Finset.sum_subset hsub fun k _ hk ↦ by simp [notMem_support_iff.1 hk],
-    sum_sq_norm_coeff_eq_circleAverage]
-  simp [hq]
-
-/-- The coefficients of a power series which converges in the disc are absolutely summable on every
-circle of radius `r < 1`. -/
-private lemma summable_norm_mul_pow {a : ℕ → ℂ} {f : ℂ → ℂ}
-    (hf : ∀ z ∈ ball (0 : ℂ) 1, HasSum (fun k ↦ a k * z ^ k) (f z)) {r : ℝ} (hr0 : 0 ≤ r)
-    (hr1 : r < 1) : Summable fun k ↦ ‖a k‖ * r ^ k := by
-  obtain ⟨t, hrt, ht1⟩ := exists_between hr1
-  have ht0 : 0 < t := hr0.trans_lt hrt
-  have hmem : (t : ℂ) ∈ ball (0 : ℂ) 1 := by
-    rwa [mem_ball_zero_iff, Complex.norm_real, Real.norm_of_nonneg ht0.le]
-  obtain ⟨M, hM⟩ := (hf _ hmem).summable.tendsto_atTop_zero.norm.bddAbove_range
-  have hM' (k : ℕ) : ‖a k‖ * t ^ k ≤ M := by
-    have := hM ⟨k, rfl⟩
-    simpa [abs_of_pos ht0] using this
-  refine Summable.of_nonneg_of_le (fun k ↦ by positivity) (fun k ↦ ?_)
-    ((summable_geometric_of_lt_one (div_nonneg hr0 ht0.le)
-      ((div_lt_one ht0).2 hrt)).mul_left M)
-  calc ‖a k‖ * r ^ k = ‖a k‖ * t ^ k * (r / t) ^ k := by
-        rw [mul_assoc, ← mul_pow, mul_div_cancel₀ _ ht0.ne']
-    _ ≤ M * (r / t) ^ k := by
-        gcongr
-        exact hM' k
-
-/-- Parseval's identity for a power series on the circle of radius `r < 1`. -/
-private lemma hasSum_circleAverage {a : ℕ → ℂ} {f : ℂ → ℂ}
-    (hf : ∀ z ∈ ball (0 : ℂ) 1, HasSum (fun k ↦ a k * z ^ k) (f z)) {r : ℝ} (hr0 : 0 ≤ r)
-    (hr1 : r < 1) :
-    HasSum (fun k ↦ ‖a k‖ ^ 2 * r ^ (2 * k))
-      (Real.circleAverage (fun z ↦ ‖f z‖ ^ 2) 0 r) := by
-  set P : ℕ → ℂ[X] := fun N ↦ ∑ k ∈ Finset.range N, C (a k) * X ^ k with hP
-  have heval (N : ℕ) (z : ℂ) : (P N).eval z = ∑ k ∈ Finset.range N, a k * z ^ k := by
-    simp [hP, eval_finsetSum]
-  have hcoeff (N k : ℕ) : (P N).coeff k = if k < N then a k else 0 := by
-    simp [hP]
-  have hpart (N : ℕ) : Real.circleAverage (fun z ↦ ‖(P N).eval z‖ ^ 2) 0 r =
-      ∑ k ∈ Finset.range N, ‖a k‖ ^ 2 * r ^ (2 * k) := by
-    have hdeg : (P N).natDegree ≤ N :=
-      natDegree_sum_le_of_forall_le _ _ fun k hk ↦
-        (natDegree_C_mul_X_pow_le _ _).trans (Finset.mem_range.1 hk).le
-    rw [circleAverage_eq_sum_range hdeg, Finset.sum_range_succ, hcoeff, ite_eq_right (lt_irrefl N),
-      norm_zero, zero_pow two_ne_zero, zero_mul, add_zero]
-    refine Finset.sum_congr rfl fun k hk ↦ ?_
-    rw [hcoeff, ite_eq_left (Finset.mem_range.1 hk)]
-  rw [hasSum_iff_tendsto_nat_of_nonneg fun k ↦ by positivity]
-  simp only [← hpart, Real.circleAverage_def]
-  refine Tendsto.const_smul ?_ _
-  have hsum := summable_norm_mul_pow hf hr0 hr1
-  have hnorm (θ : ℝ) : ‖circleMap 0 r θ‖ = r := by
-    rw [norm_circleMap_zero, abs_of_nonneg hr0]
-  refine intervalIntegral.tendsto_integral_filter_of_dominated_convergence
-    (fun _ ↦ (∑' k, ‖a k‖ * r ^ k) ^ 2) (Eventually.of_forall fun N ↦ ?_)
-    (Eventually.of_forall fun N ↦ Eventually.of_forall fun θ _ ↦ ?_)
-    intervalIntegrable_const (Eventually.of_forall fun θ _ ↦ ?_)
-  · exact (((P N).continuous.comp (continuous_circleMap 0 r)).norm.pow 2).aestronglyMeasurable
-  · rw [norm_pow, norm_norm, heval]
-    refine pow_le_pow_left₀ (norm_nonneg _) ((norm_sum_le _ _).trans ?_) 2
-    simp only [norm_mul, norm_pow, hnorm]
-    exact hsum.sum_le_tsum _ fun k _ ↦ by positivity
-  · have hmem : circleMap 0 r θ ∈ ball (0 : ℂ) 1 := by rwa [mem_ball_zero_iff, hnorm]
-    simp only [heval]
-    exact ((hf _ hmem).tendsto_sum_nat.norm).pow 2
+  have h := hasSum_sq_norm_circleAverage (R := |ρ| + 1) (fun z _ ↦ hasSum_coeff_mul_pow p z)
+    (abs_nonneg ρ) (lt_add_one _)
+  simp only [Real.circleAverage_abs_radius, pow_mul |ρ|, sq_abs, ← pow_mul ρ] at h
+  refine h.unique (hasSum_sum_of_ne_finset_zero fun k hk ↦ ?_)
+  rw [p.coeff_eq_zero_of_natDegree_lt (hp.trans_lt (by simpa using hk))]
+  simp
 
 /-- The norm of `H²(𝔻)` in terms of the Taylor coefficients, (29). -/
 theorem hardySq_of_hasSum {a : ℕ → ℂ} {f : ℂ → ℂ}
@@ -113,7 +50,7 @@ theorem hardySq_of_hasSum {a : ℕ → ℂ} {f : ℂ → ℂ}
   have hmean {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) :
       ENNReal.ofReal (Real.circleAverage (fun z ↦ ‖f z‖ ^ 2) 0 r) =
         ∑' k : ℕ, ‖a k‖ₑ ^ 2 * ENNReal.ofReal (r ^ (2 * k)) := by
-    have h := hasSum_circleAverage hf hr.1.le hr.2
+    have h := hasSum_sq_norm_circleAverage hf hr.1.le hr.2
     rw [← h.tsum_eq, ENNReal.ofReal_tsum_of_nonneg
       (fun k ↦ mul_nonneg (sq_nonneg _) (pow_nonneg hr.1.le _)) h.summable]
     refine tsum_congr fun k ↦ ?_
@@ -143,11 +80,7 @@ theorem hardySq_of_hasSum {a : ℕ → ℂ} {f : ℂ → ℂ}
 theorem hardySq_eval_eq_circleAverage (p : ℂ[X]) :
     hardySq (fun z ↦ p.eval z) =
       ENNReal.ofReal (Real.circleAverage (fun z ↦ ‖p.eval z‖ ^ 2) 0 1) := by
-  have h (z : ℂ) : HasSum (fun k ↦ p.coeff k * z ^ k) (p.eval z) := by
-    rw [eval_eq_sum_range]
-    refine hasSum_sum_of_ne_finset_zero fun k hk ↦ ?_
-    rw [coeff_eq_zero_of_natDegree_lt (by simpa [Nat.lt_succ_iff] using hk), zero_mul]
-  rw [hardySq_of_hasSum fun z _ ↦ h z,
+  rw [hardySq_of_hasSum fun z _ ↦ hasSum_coeff_mul_pow p z,
     tsum_eq_sum (s := Finset.range (p.natDegree + 1)) fun k hk ↦ ?_,
     circleAverage_eq_sum_range le_rfl,
     ENNReal.ofReal_sum_of_nonneg fun k _ ↦ by positivity]
@@ -194,12 +127,7 @@ theorem circleAverage_dilation_exp {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 *
   have hx0 : 0 ≤ γ / n := by positivity
   refine le_trans (mul_le_mul_of_nonneg_right ?_ ?_)
     (circleAverage_dilation hp (ρ := 1 - γ / n) (by linarith) (by linarith)).1
-  · have h := exp_neg_two_mul_le_pow hγ.le hn.le
-    have h2 := pow_le_pow_left₀ (Real.exp_pos _).le h 2
-    rw [← Real.exp_natCast_mul, ← pow_mul, mul_comm n] at h2
-    refine le_of_eq_of_le (congrArg _ ?_) h2
-    push_cast
-    ring
+  · exact exp_neg_four_mul_le_pow hγ.le hn.le
   · exact Real.circleAverage_nonneg_of_nonneg fun z _ ↦ sq_nonneg _
 
 /-- The closed form (31) of the kernel of `𝒫ₙ`. -/
@@ -286,7 +214,7 @@ theorem tendsto_hardyKernelN {z w : ℂ} (hz : ‖z‖ < 1) (hw : ‖w‖ < 1) :
     Tendsto (fun n ↦ hardyKernelN n z w) atTop (𝓝 (hardyKernel z w)) := by
   have h : ‖z * conj w‖ < 1 := by
     rw [norm_mul, RCLike.norm_conj]
-    nlinarith [norm_nonneg z, norm_nonneg w]
+    exact (mul_le_mul_of_nonneg_left hw.le (norm_nonneg z)).trans_lt (by rwa [mul_one])
   rw [hardyKernel, one_div]
   exact (hasSum_geometric_of_norm_lt_one h).tendsto_sum_nat.comp (tendsto_add_atTop_nat 1)
 
@@ -339,8 +267,7 @@ theorem lemma3_1 {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 * γ < n) {z : ℂ}
   have hgeom : K s = (1 - (s ^ 2) ^ (n + 1)) / (1 - s ^ 2) := by
     simp only [hK, pow_mul]
     rw [geom_sum_eq hs1.ne, ← neg_div_neg_eq, neg_sub, neg_sub]
-  have hsn : s ^ n ≤ Real.exp (-γ) := pow_le_exp_neg (by linarith)
-  have hsn' : Real.exp (-(2 * γ)) ≤ s ^ n := exp_neg_two_mul_le_pow hγ.le hn.le
+  have hsn : s ^ n ≤ Real.exp (-γ) := Real.one_sub_div_pow_le_exp_neg (by linarith)
   rw [norm_hardyKernelN_self]
   change _ ≤ K ‖z‖ ∧ K ‖z‖ ≤ _
   refine ⟨le_trans ?_ (hmono hs0.le hz.1), le_trans (hmono (norm_nonneg _) hz.2) ?_⟩
@@ -373,12 +300,8 @@ theorem lemma3_1 {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 * γ < n) {z : ℂ}
       rw [hgeom, inv_eq_one_div]
       exact div_le_div₀ zero_le_one (by linarith [pow_nonneg (sq_nonneg s) (n + 1)]) hx0 hden
     have hinv : (s ^ (2 * n))⁻¹ ≤ Real.exp (4 * γ) := by
-      rw [inv_le_comm₀ (by positivity) (Real.exp_pos _), ← Real.exp_neg, mul_comm 2, pow_mul]
-      refine le_of_eq_of_le ?_ (pow_le_pow_left₀ (Real.exp_pos _).le hsn' 2)
-      rw [← Real.exp_natCast_mul]
-      congr 1
-      push_cast
-      ring
+      rw [inv_le_comm₀ (by positivity) (Real.exp_pos _), ← Real.exp_neg]
+      exact exp_neg_four_mul_le_pow hγ.le hn.le
     rw [hrefl]
     refine (mul_le_mul hinv hKs (Finset.sum_nonneg fun k _ ↦ by positivity)
       (Real.exp_pos _).le).trans_eq ?_

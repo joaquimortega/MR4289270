@@ -11,3 +11,5 @@
 ## Implementation notes (A)
 - `enorm_add_sq_le` (`‖x + y‖ₑ² ≤ 2‖x‖ₑ² + 2‖y‖ₑ²`) is a public helper of `SampleSum`; `BergmanNorm`
   imports it (non-public import) for `bergmanSq_add_le`.
+- Quality pass: no changes. `BergmanKernels` imports `SampleSum` publicly only for the files after
+  it (`Separation` gets the lemmas in this way).

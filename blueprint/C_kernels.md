@@ -19,3 +19,11 @@ Write `u = z w̄`, `K_n(z) = ∑_{k≤n}(k+1)|z|^{2k}`.
 10. **Printed constant false**: fix `w = 9/10`, `z = 199/200·…`: any `z` real with `0 < z-w < s/2 = 0.095`, e.g. `z = 0.994`. For `n` large `w ∈ B_{1-γ₀/n}`. `κ_n(z,w) → (1-w²)/(1-zw)² = 0.19/(0.1054)² > 17` while `9/(4·0.19) < 11.9`: contradiction in the limit. This is `lemma2_3_i_upper_printed_false`; `lemma2_3_i_printed_false` follows from it.
 11. **Lemma 2.3 (ii)**. `n > γ > 0`, `w ∈ C_{γ/n}`, `ε ≤ 1`. For `|ζ-w| < ε/n`: `|ζ| ≤ 1+1/n`, so `|ζ w̄|^k ≤ (1+1/n)^n ≤ e ≤ 3` for `k ≤ n`. `|∂_ζ k_n(ζ,w)| ≤ ∑_{k=1}^n k(k+1)|ζw̄|^{k-1} ≤ 3n·n(n+1) ≤ 6n³`; mean value inequality on the convex disc: `|k_n(z,w)-K_n(w)| ≤ 6n³ε/n = 6εn²`. `√K_n(w) ≥ e^{-2γ}n/2` (Lemma 2.2 (ii)) and `K_n(w) ≤ (n+1)(n+2)/2 ≤ 3n²`.
     So `|κ_n(z,w)| ≥ √K_n(w) - 6εn²/√K_n(w) ≥ e^{-2γ}n/2 - 12εe^{2γ}n ≥ e^{-2γ}n/4` if `ε = min(1, e^{-4γ}/48)`, and `|κ_n| ≤ √3 n + 12εe^{2γ}n ≤ 3n`. `K = max(3, 4e^{2γ})`.
+
+## Implementation notes (C)
+- Item 3: for polynomials the passage `kₙ → k` is by dominated convergence, not uniform
+  convergence.
+- Item 9: `lemma2_2_ii_lower` (all `n > γ`) is proved first and gives the lower bound of
+  `lemma2_2_ii`.
+- Item 11: `|zᵏ - wᵏ|` is estimated by the factorization of `zᵏ - wᵏ`, not by the mean value
+  inequality. The last step is the real-variable lemma `div_sqrt_bounds`.

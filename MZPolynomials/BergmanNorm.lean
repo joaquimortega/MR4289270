@@ -14,6 +14,10 @@ import MZPolynomials.SampleSum
 
 Section 2.1 of the paper: the norm in terms of the Taylor coefficients (6), the mass of a polynomial
 in a disc (7), the inequalities (8), Corollary 2.1, and the density of the polynomials.
+
+The norm (6) comes from polar coordinates and Parseval's identity on the circles
+(`hasSum_sq_norm_circleAverage`, also used for the Hardy space), which is reduced to the one for
+polynomials by taking partial sums.
 -/
 
 public section
@@ -26,120 +30,150 @@ namespace MZPolynomials
 /-- The lower bound in (8): `e^{-2γ} ≤ (1 - γ/n)ⁿ` for `n ≥ 2γ`. -/
 theorem exp_neg_two_mul_le_pow {γ : ℝ} {n : ℕ} (hγ : 0 ≤ γ) (hn : 2 * γ ≤ n) :
     Real.exp (-(2 * γ)) ≤ (1 - γ / n) ^ n := by
-  have hx0 : 0 ≤ γ / n := by positivity
-  have hx : γ / n ≤ 1 / 2 := by
-    rcases n.eq_zero_or_pos with rfl | hn0
-    · simp
-    · rw [div_le_iff₀ (by exact_mod_cast hn0)]
-      linarith
-  have he : Real.exp (-(2 * (γ / n))) ≤ 1 - γ / n := by
-    have hc := convexOn_exp.2 (mem_univ (0 : ℝ)) (mem_univ (-1 : ℝ))
-      (show (0 : ℝ) ≤ 1 - 2 * (γ / n) by linarith) (show (0 : ℝ) ≤ 2 * (γ / n) by linarith)
-      (by ring)
-    simp only [smul_eq_mul, mul_zero, zero_add, mul_neg_one, Real.exp_zero, mul_one] at hc
-    have h1 : Real.exp (-1) ≤ 1 / 2 := by
-      rw [Real.exp_neg, one_div]
-      exact inv_anti₀ two_pos (by linarith [Real.add_one_le_exp 1])
-    have h2 := mul_le_mul_of_nonneg_left h1 (show 0 ≤ 2 * (γ / n) by linarith)
-    linarith
-  refine le_trans ?_ (pow_le_pow_left₀ (Real.exp_pos _).le he n)
-  rw [← Real.exp_natCast_mul, Real.exp_le_exp]
   rcases n.eq_zero_or_pos with rfl | hn0
   · simpa using hγ
-  · have : (n : ℝ) ≠ 0 := by positivity
-    exact le_of_eq (by field_simp)
+  have hn' : (0 : ℝ) < n := by exact_mod_cast hn0
+  set x : ℝ := γ / n with hx
+  have hx0 : 0 ≤ x := by positivity
+  have hx2 : x ≤ 1 / 2 := by
+    rw [hx, div_le_iff₀ hn']
+    linarith
+  have h1x : 0 < 1 - x := by linarith
+  have he : Real.exp (-(2 * x)) ≤ 1 - x := by
+    refine (Real.le_log_iff_exp_le h1x).1 (le_trans ?_ (Real.one_sub_inv_le_log_of_pos h1x))
+    rw [show 1 - (1 - x)⁻¹ = -(x / (1 - x)) by field_simp; ring, neg_le_neg_iff, div_le_iff₀ h1x]
+    nlinarith
+  refine le_trans (le_of_eq ?_) (pow_le_pow_left₀ (Real.exp_pos _).le he n)
+  rw [← Real.exp_natCast_mul, hx]
+  congr 1
+  field_simp
 
-/-- The upper bound in (8): `(1 - γ/n)ⁿ ≤ e^{-γ}` for `n ≥ γ`. -/
-theorem pow_le_exp_neg {γ : ℝ} {n : ℕ} (hn : γ ≤ n) : (1 - γ / n) ^ n ≤ Real.exp (-γ) := by
-  rcases n.eq_zero_or_pos with rfl | hn0
-  · simpa using hn
-  · have hn' : (0 : ℝ) < n := by exact_mod_cast hn0
-    have h0 : 0 ≤ 1 - γ / n := sub_nonneg.2 ((div_le_one hn').2 hn)
-    refine (pow_le_pow_left₀ h0 (Real.one_sub_le_exp_neg _) n).trans (le_of_eq ?_)
-    rw [← Real.exp_natCast_mul]
-    congr 1
-    field_simp
+/-- The bound (8) squared: `e^{-4γ} ≤ (1 - γ/n)^{2n}` for `n ≥ 2γ`. -/
+theorem exp_neg_four_mul_le_pow {γ : ℝ} {n : ℕ} (hγ : 0 ≤ γ) (hn : 2 * γ ≤ n) :
+    Real.exp (-(4 * γ)) ≤ (1 - γ / n) ^ (2 * n) := by
+  have h := pow_le_pow_left₀ (Real.exp_pos _).le (exp_neg_two_mul_le_pow hγ hn) 2
+  rw [← Real.exp_natCast_mul, ← pow_mul, mul_comm n] at h
+  refine le_of_eq_of_le (congrArg _ ?_) h
+  push_cast
+  ring
 
-/-- Parseval's identity for an absolutely convergent Fourier series with nonnegative
-frequencies. -/
-private lemma hasSum_sq_norm_tsum_fourier {T : ℝ} [Fact (0 < T)] {c : ℕ → ℂ}
-    (hc : Summable fun j ↦ ‖c j‖) :
-    HasSum (fun j ↦ ‖c j‖ ^ 2) (∫ θ, ‖(∑' j : ℕ, c j • AddCircle.fourier (j : ℤ) :
-      C(AddCircle T, ℂ)) θ‖ ^ 2 ∂AddCircle.haarAddCircle) := by
-  -- copied from MR3885157, `ContractiveBergman/OneVar.lean`
-  set F : C(AddCircle T, ℂ) := ∑' j : ℕ, c j • AddCircle.fourier (j : ℤ)
-  have hFs : Summable fun j : ℕ ↦ c j • (AddCircle.fourier (j : ℤ) : C(AddCircle T, ℂ)) := by
-    refine Summable.of_norm (hc.congr fun j ↦ ?_)
-    rw [norm_smul, AddCircle.fourier_norm, mul_one]
-  set e : ℕ → Lp ℂ 2 (AddCircle.haarAddCircle (T := T)) := fun j ↦ AddCircle.fourierLp 2 (j : ℤ)
-  have he : Orthonormal ℂ e := AddCircle.orthonormal_fourier.comp _ Nat.cast_injective
-  set x := ContinuousMap.toLp (E := ℂ) 2 (AddCircle.haarAddCircle (T := T)) ℂ F with hxdef
-  have hx : HasSum (fun j ↦ c j • e j) x := by
-    have := (ContinuousMap.toLp (E := ℂ) 2 (AddCircle.haarAddCircle (T := T)) ℂ).hasSum hFs.hasSum
-    refine this.congr_fun fun j ↦ ?_
-    rw [map_smul]
-  have hpars : HasSum (fun j ↦ ‖c j‖ ^ 2) (‖x‖ ^ 2) := by
-    refine (hx.norm.pow 2).congr fun u ↦ ?_
-    have h := he.inner_sum c c u
-    rw [inner_self_eq_norm_sq_to_K] at h
-    have h' : ((‖∑ j ∈ u, c j • e j‖ ^ 2 : ℝ) : ℂ) = ((∑ j ∈ u, ‖c j‖ ^ 2 : ℝ) : ℂ) := by
-      push_cast
-      exact h.trans (Finset.sum_congr rfl fun j _ ↦ Complex.conj_mul' _)
-    exact_mod_cast h'
-  have hnorm : ‖x‖ ^ 2 = ∫ θ, ‖F θ‖ ^ 2 ∂AddCircle.haarAddCircle := by
-    rw [@norm_sq_eq_re_inner ℂ, L2.inner_def, ← integral_re (L2.integrable_inner x x)]
-    refine integral_congr_ae ((ContinuousMap.coeFn_toLp (p := 2) (𝕜 := ℂ)
-      (AddCircle.haarAddCircle (T := T)) F).mono fun θ hθ ↦ ?_)
-    change RCLike.re (inner ℂ (x θ) (x θ)) = _
-    rw [hxdef, hθ, ← norm_sq_eq_re_inner]
-  rwa [hnorm] at hpars
+/-- The Taylor series of a polynomial is the finite sum of its monomials. -/
+theorem hasSum_coeff_mul_pow (p : ℂ[X]) (z : ℂ) :
+    HasSum (fun k ↦ p.coeff k * z ^ k) (p.eval z) := by
+  rw [p.eval_eq_sum_range]
+  refine hasSum_sum_of_ne_finset_zero fun k hk ↦ ?_
+  rw [p.coeff_eq_zero_of_natDegree_lt (by simpa using hk), zero_mul]
 
-/-- Parseval's identity on the circle of radius `r`, for a power series which converges absolutely
-there. -/
-private lemma lintegral_circleMap_enorm_sq {a : ℕ → ℂ} {f : ℂ → ℂ} {r : ℝ} (hr : 0 ≤ r)
-    (hsum : Summable fun j ↦ ‖a j‖ * r ^ j)
-    (hf : ∀ z : ℂ, ‖z‖ = r → HasSum (fun k ↦ a k * z ^ k) (f z)) :
+/-- The coefficients of a power series which converges in the disc of radius `R` are absolutely
+summable on every circle of radius `r < R`. -/
+theorem summable_norm_mul_pow_of_hasSum {a : ℕ → ℂ} {f : ℂ → ℂ} {R : ℝ}
+    (hf : ∀ z ∈ ball (0 : ℂ) R, HasSum (fun k ↦ a k * z ^ k) (f z)) {r : ℝ} (hr : 0 ≤ r)
+    (hrR : r < R) : Summable fun k ↦ ‖a k‖ * r ^ k := by
+  obtain ⟨s, hrs, hsR⟩ := exists_between hrR
+  have hs : 0 ≤ s := hr.trans hrs.le
+  have hmem : (s : ℂ) ∈ ball (0 : ℂ) R := by
+    rwa [mem_ball_zero_iff, Complex.norm_real, Real.norm_of_nonneg hs]
+  have hrad : (s.toNNReal : ℝ≥0∞) ≤ (FormalMultilinearSeries.ofScalars ℂ a).radius := by
+    refine (FormalMultilinearSeries.ofScalars ℂ a).le_radius_of_tendsto (l := 0) ?_
+    refine (hf _ hmem).summable.tendsto_atTop_zero.norm.congr (fun n ↦ ?_) |>.trans (by simp)
+    rw [FormalMultilinearSeries.ofScalars_norm, norm_mul, norm_pow, Complex.norm_real,
+      Real.norm_of_nonneg hs, Real.coe_toNNReal _ hs]
+  have hlt : (r.toNNReal : ℝ≥0∞) < (FormalMultilinearSeries.ofScalars ℂ a).radius :=
+    (ENNReal.coe_lt_coe.2 ((Real.toNNReal_lt_toNNReal_iff (hr.trans_lt hrs)).2 hrs)).trans_le hrad
+  refine ((FormalMultilinearSeries.ofScalars ℂ a).summable_norm_mul_pow hlt).congr fun n ↦ ?_
+  rw [FormalMultilinearSeries.ofScalars_norm, Real.coe_toNNReal _ hr]
+
+/-- A power series which converges in a disc is continuous there. -/
+private lemma continuousOn_of_hasSum {a : ℕ → ℂ} {f : ℂ → ℂ} {R : ℝ}
+    (hf : ∀ z ∈ ball (0 : ℂ) R, HasSum (fun k ↦ a k * z ^ k) (f z)) :
+    ContinuousOn f (ball 0 R) := by
+  intro z hz
+  obtain ⟨r, hzr, hrR⟩ := exists_between (mem_ball_zero_iff.1 hz)
+  have hr : 0 ≤ r := (norm_nonneg z).trans hzr.le
+  have h : ContinuousOn (fun w ↦ ∑' k, a k * w ^ k) (closedBall 0 r) :=
+    continuousOn_tsum (fun k ↦ by fun_prop) (summable_norm_mul_pow_of_hasSum hf hr hrR)
+      fun k w hw ↦ by
+        rw [norm_mul, norm_pow]
+        gcongr
+        exact mem_closedBall_zero_iff.1 hw
+  have h' : ContinuousOn f (closedBall 0 r) := h.congr fun w hw ↦
+    (hf w (closedBall_subset_ball hrR hw)).tsum_eq.symm
+  refine (h'.continuousAt ?_).continuousWithinAt
+  exact Filter.mem_of_superset (isOpen_ball.mem_nhds (mem_ball_zero_iff.2 hzr))
+    ball_subset_closedBall
+
+/-- **Parseval's identity** for a power series on a circle inside its disc of convergence. -/
+theorem hasSum_sq_norm_circleAverage {a : ℕ → ℂ} {f : ℂ → ℂ} {R : ℝ}
+    (hf : ∀ z ∈ ball (0 : ℂ) R, HasSum (fun k ↦ a k * z ^ k) (f z)) {r : ℝ} (hr : 0 ≤ r)
+    (hrR : r < R) :
+    HasSum (fun k ↦ ‖a k‖ ^ 2 * r ^ (2 * k))
+      (Real.circleAverage (fun z ↦ ‖f z‖ ^ 2) 0 r) := by
+  set c : ℕ → ℂ := fun k ↦ a k * (r : ℂ) ^ k with hc
+  have hcn (k : ℕ) : ‖c k‖ = ‖a k‖ * r ^ k := by
+    rw [hc, norm_mul, norm_pow, Complex.norm_real, Real.norm_of_nonneg hr]
+  set P : ℕ → ℂ[X] := fun N ↦ ∑ k ∈ Finset.range N, C (c k) * X ^ k with hP
+  have heval (N : ℕ) (z : ℂ) : (P N).eval z = ∑ k ∈ Finset.range N, c k * z ^ k := by
+    simp [hP, eval_finsetSum]
+  have hcoeff (N k : ℕ) : (P N).coeff k = if k < N then c k else 0 := by
+    simp [hP]
+  have hpart (N : ℕ) : Real.circleAverage (fun z ↦ ‖(P N).eval z‖ ^ 2) 0 1 =
+      ∑ k ∈ Finset.range N, ‖a k‖ ^ 2 * r ^ (2 * k) := by
+    have hsupp : (P N).support ⊆ Finset.range N := fun k hk ↦ by
+      rw [mem_support_iff, hcoeff] at hk
+      exact Finset.mem_range.2 (not_not.1 fun h ↦ hk (ite_eq_right h))
+    rw [← sum_sq_norm_coeff_eq_circleAverage,
+      Finset.sum_subset hsupp fun k _ hk ↦ by simp [notMem_support_iff.1 hk]]
+    refine Finset.sum_congr rfl fun k hk ↦ ?_
+    rw [hcoeff, ite_eq_left (Finset.mem_range.1 hk), hcn, mul_pow, ← pow_mul, mul_comm k]
+  have hdil : Real.circleAverage (fun z ↦ ‖f z‖ ^ 2) 0 r =
+      Real.circleAverage (fun z ↦ ‖f (r * z)‖ ^ 2) 0 1 := by
+    simp [Real.circleAverage_def, circleMap_zero]
+  rw [hdil, hasSum_iff_tendsto_nat_of_nonneg fun k ↦ by positivity]
+  simp only [← hpart, Real.circleAverage_def]
+  refine Tendsto.const_smul ?_ _
+  have hsum : Summable fun k ↦ ‖c k‖ := by
+    simpa only [hcn] using summable_norm_mul_pow_of_hasSum hf hr hrR
+  have hnorm (θ : ℝ) : ‖circleMap 0 1 θ‖ = 1 := by simp
+  refine intervalIntegral.tendsto_integral_filter_of_dominated_convergence
+    (fun _ ↦ (∑' k, ‖c k‖) ^ 2) (Eventually.of_forall fun N ↦ ?_)
+    (Eventually.of_forall fun N ↦ Eventually.of_forall fun θ _ ↦ ?_)
+    intervalIntegrable_const (Eventually.of_forall fun θ _ ↦ ?_)
+  · exact (((P N).continuous.comp (continuous_circleMap 0 1)).norm.pow 2).aestronglyMeasurable
+  · rw [norm_pow, norm_norm, heval]
+    refine pow_le_pow_left₀ (norm_nonneg _) ((norm_sum_le _ _).trans ?_) 2
+    simp only [norm_mul, norm_pow, hnorm, one_pow, mul_one]
+    exact hsum.sum_le_tsum _ fun k _ ↦ norm_nonneg _
+  · have hmem : (r : ℂ) * circleMap 0 1 θ ∈ ball (0 : ℂ) R := by
+      rwa [mem_ball_zero_iff, norm_mul, hnorm, mul_one, Complex.norm_real, Real.norm_of_nonneg hr]
+    simp only [heval]
+    refine ((hf _ hmem).tendsto_sum_nat.congr fun N ↦ ?_).norm.pow 2
+    exact Finset.sum_congr rfl fun k _ ↦ by rw [mul_pow, mul_assoc]
+
+/-- Parseval's identity on a circle, as an integral over the angle. -/
+private lemma lintegral_circleMap_enorm_sq {a : ℕ → ℂ} {f : ℂ → ℂ} {R : ℝ}
+    (hf : ∀ z ∈ ball (0 : ℂ) R, HasSum (fun k ↦ a k * z ^ k) (f z)) {r : ℝ} (hr : 0 ≤ r)
+    (hrR : r < R) :
     ∫⁻ θ in Ioc 0 (2 * Real.pi), ‖f (circleMap 0 r θ)‖ₑ ^ 2 =
       ENNReal.ofReal (2 * Real.pi) * ∑' k : ℕ, ‖a k‖ₑ ^ 2 * ENNReal.ofReal (r ^ (2 * k)) := by
-  have : Fact (0 < 2 * Real.pi) := ⟨Real.two_pi_pos⟩
-  set c : ℕ → ℂ := fun j ↦ a j * (r : ℂ) ^ j with hcdef
-  have hcn (j : ℕ) : ‖c j‖ = ‖a j‖ * r ^ j := by
-    rw [hcdef, norm_mul, norm_pow, Complex.norm_real, Real.norm_of_nonneg hr]
-  have hc : Summable fun j ↦ ‖c j‖ := by simpa only [hcn] using hsum
-  set F : C(AddCircle (2 * Real.pi), ℂ) := ∑' j : ℕ, c j • AddCircle.fourier (j : ℤ)
-  have hFs : Summable fun j : ℕ ↦
-      c j • (AddCircle.fourier (j : ℤ) : C(AddCircle (2 * Real.pi), ℂ)) := by
-    refine Summable.of_norm (hc.congr fun j ↦ ?_)
-    rw [norm_smul, AddCircle.fourier_norm, mul_one]
-  have hF (θ : ℝ) : F (θ : AddCircle (2 * Real.pi)) = f (circleMap 0 r θ) := by
-    have h1 := (ContinuousMap.evalCLM ℂ (θ : AddCircle (2 * Real.pi))).hasSum hFs.hasSum
-    have hmem : ‖circleMap 0 r θ‖ = r := by rw [norm_circleMap_zero, abs_of_nonneg hr]
-    refine h1.unique ((hf _ hmem).congr_fun fun j ↦ ?_)
-    change c j * AddCircle.fourier (j : ℤ) (θ : AddCircle (2 * Real.pi)) = _
-    rw [AddCircle.fourier_apply, natCast_zsmul, AddCircle.toCircle_nsmul, Circle.coe_pow,
-      AddCircle.toCircle_apply_mk, div_self Real.two_pi_pos.ne', one_mul, Circle.coe_exp,
-      circleMap_zero, mul_pow, hcdef]
-    ring
-  have hI : Integrable (fun θ ↦ ‖F θ‖ ^ 2) (AddCircle.haarAddCircle (T := 2 * Real.pi)) :=
-    (F.continuous.norm.pow 2).integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
-  have hpars : HasSum (fun j ↦ ‖c j‖ ^ 2) (∫ θ, ‖F θ‖ ^ 2 ∂AddCircle.haarAddCircle) :=
-    hasSum_sq_norm_tsum_fourier hc
-  have hterm (k : ℕ) : ‖a k‖ₑ ^ 2 * ENNReal.ofReal (r ^ (2 * k)) = ENNReal.ofReal (‖c k‖ ^ 2) := by
-    rw [← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _), ← ENNReal.ofReal_mul (by positivity),
-      hcn, mul_pow, ← pow_mul, mul_comm k]
-  have hvol : ∫⁻ x : AddCircle (2 * Real.pi), ENNReal.ofReal (‖F x‖ ^ 2) =
-      ENNReal.ofReal (2 * Real.pi) *
-        ∫⁻ x, ENNReal.ofReal (‖F x‖ ^ 2) ∂AddCircle.haarAddCircle := by
-    rw [AddCircle.volume_eq_smul_haarAddCircle, lintegral_smul_measure, smul_eq_mul]
-  have hpre := AddCircle.lintegral_preimage (2 * Real.pi) 0
-    fun x ↦ ENNReal.ofReal (‖F x‖ ^ 2)
-  rw [zero_add] at hpre
+  have h := hasSum_sq_norm_circleAverage hf hr hrR
+  have hmem (θ : ℝ) : circleMap 0 r θ ∈ ball (0 : ℂ) R := by
+    rwa [mem_ball_zero_iff, norm_circleMap_zero, abs_of_nonneg hr]
+  have hint : IntegrableOn (fun θ ↦ ‖f (circleMap 0 r θ)‖ ^ 2) (Ioc 0 (2 * Real.pi)) :=
+    ((((continuousOn_of_hasSum hf).comp_continuous (continuous_circleMap 0 r) hmem).norm.pow
+      2).integrableOn_Icc).mono_set Ioc_subset_Icc_self
+  have havg : ∫ θ in Ioc 0 (2 * Real.pi), ‖f (circleMap 0 r θ)‖ ^ 2 =
+      2 * Real.pi * Real.circleAverage (fun z ↦ ‖f z‖ ^ 2) 0 r := by
+    rw [Real.circleAverage_def, smul_eq_mul, mul_inv_cancel_left₀ Real.two_pi_pos.ne',
+      intervalIntegral.integral_of_le Real.two_pi_pos.le]
+  have hterm (k : ℕ) : ‖a k‖ₑ ^ 2 * ENNReal.ofReal (r ^ (2 * k)) =
+      ENNReal.ofReal (‖a k‖ ^ 2 * r ^ (2 * k)) := by
+    rw [ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
   simp_rw [hterm]
-  rw [← ENNReal.ofReal_tsum_of_nonneg (fun _ ↦ by positivity) hpars.summable, hpars.tsum_eq,
-    ofReal_integral_eq_lintegral_ofReal hI (Eventually.of_forall fun _ ↦ by positivity),
-    ← hvol, ← hpre]
+  rw [← ENNReal.ofReal_tsum_of_nonneg (fun k ↦ mul_nonneg (sq_nonneg _) (pow_nonneg hr _))
+      h.summable, h.tsum_eq, ← ENNReal.ofReal_mul Real.two_pi_pos.le, ← havg,
+    ofReal_integral_eq_lintegral_ofReal hint (Eventually.of_forall fun _ ↦ by positivity)]
   refine lintegral_congr fun θ ↦ ?_
-  rw [hF, ← ofReal_norm, ENNReal.ofReal_pow (norm_nonneg _)]
+  rw [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
 
 /-- The integral of `|f|²` in a disc centred at `0`, in terms of the Taylor coefficients. -/
 theorem setLIntegral_ball_of_hasSum {a : ℕ → ℂ} {f : ℂ → ℂ} {R : ℝ} (hR : 0 ≤ R)
@@ -147,34 +181,7 @@ theorem setLIntegral_ball_of_hasSum {a : ℕ → ℂ} {f : ℂ → ℂ} {R : ℝ
     ∫⁻ z in ball (0 : ℂ) R, ‖f z‖ₑ ^ 2 =
       ENNReal.ofReal Real.pi *
         ∑' k : ℕ, ‖a k‖ₑ ^ 2 * ENNReal.ofReal (R ^ (2 * k + 2) / (k + 1)) := by
-  have hsum {r : ℝ} (hr : 0 ≤ r) (hrR : r < R) : Summable fun j ↦ ‖a j‖ * r ^ j := by
-    obtain ⟨s, hrs, hsR⟩ := exists_between hrR
-    have hs : 0 ≤ s := hr.trans hrs.le
-    have hmem : (s : ℂ) ∈ ball (0 : ℂ) R := by
-      rwa [mem_ball_zero_iff, Complex.norm_real, Real.norm_of_nonneg hs]
-    have hrad : (s.toNNReal : ℝ≥0∞) ≤ (FormalMultilinearSeries.ofScalars ℂ a).radius := by
-      refine (FormalMultilinearSeries.ofScalars ℂ a).le_radius_of_tendsto (l := 0) ?_
-      refine (hf _ hmem).summable.tendsto_atTop_zero.norm.congr (fun n ↦ ?_) |>.trans (by simp)
-      rw [FormalMultilinearSeries.ofScalars_norm, norm_mul, norm_pow, Complex.norm_real,
-        Real.norm_of_nonneg hs, Real.coe_toNNReal _ hs]
-    have hlt : (r.toNNReal : ℝ≥0∞) < (FormalMultilinearSeries.ofScalars ℂ a).radius :=
-      (ENNReal.coe_lt_coe.2 ((Real.toNNReal_lt_toNNReal_iff (hr.trans_lt hrs)).2 hrs)).trans_le hrad
-    refine ((FormalMultilinearSeries.ofScalars ℂ a).summable_norm_mul_pow hlt).congr fun n ↦ ?_
-    rw [FormalMultilinearSeries.ofScalars_norm, Real.coe_toNNReal _ hr]
-  have hcont : ContinuousOn f (ball 0 R) := by
-    intro z hz
-    obtain ⟨r, hzr, hrR⟩ := exists_between (mem_ball_zero_iff.1 hz)
-    have hr : 0 ≤ r := (norm_nonneg z).trans hzr.le
-    have h : ContinuousOn (fun w ↦ ∑' k, a k * w ^ k) (closedBall 0 r) :=
-      continuousOn_tsum (fun k ↦ by fun_prop) (hsum hr hrR) fun k w hw ↦ by
-        rw [norm_mul, norm_pow]
-        gcongr
-        exact mem_closedBall_zero_iff.1 hw
-    have h' : ContinuousOn f (closedBall 0 r) := h.congr fun w hw ↦
-      (hf w (closedBall_subset_ball hrR hw)).tsum_eq.symm
-    refine (h'.continuousAt ?_).continuousWithinAt
-    exact Filter.mem_of_superset (isOpen_ball.mem_nhds (mem_ball_zero_iff.2 hzr))
-      ball_subset_closedBall
+  have hcont := continuousOn_of_hasSum hf
   classical
   set g : ℂ → ℝ≥0∞ := (ball 0 R).piecewise (fun z ↦ ‖f z‖ₑ ^ 2) 0 with hgdef
   have hg : Measurable g :=
@@ -186,13 +193,12 @@ theorem setLIntegral_ball_of_hasSum {a : ℕ → ℂ} {f : ℂ → ℂ} {R : ℝ
       ENNReal.ofReal s * ∫⁻ θ in Ioc 0 (2 * Real.pi), g (circleMap 0 s θ) =
       ∑' k : ℕ, ENNReal.ofReal (2 * Real.pi) * ‖a k‖ₑ ^ 2 * ENNReal.ofReal (s ^ (2 * k + 1)) := by
     intro s hs
-    have hmem (z : ℂ) (hz : ‖z‖ = s) : z ∈ ball (0 : ℂ) R := by
-      rw [mem_ball_zero_iff, hz]; exact hs.2
     have h1 (θ : ℝ) : g (circleMap 0 s θ) = ‖f (circleMap 0 s θ)‖ₑ ^ 2 := by
-      have := hmem (circleMap 0 s θ) (by rw [norm_circleMap_zero, abs_of_pos hs.1])
+      have : circleMap 0 s θ ∈ ball (0 : ℂ) R := by
+        rw [mem_ball_zero_iff, norm_circleMap_zero, abs_of_pos hs.1]; exact hs.2
       simp [hgdef, this]
     simp_rw [h1]
-    rw [lintegral_circleMap_enorm_sq hs.1.le (hsum hs.1.le hs.2) fun z hz ↦ hf z (hmem z hz),
+    rw [lintegral_circleMap_enorm_sq hf hs.1.le hs.2,
       ← ENNReal.tsum_mul_left, ← ENNReal.tsum_mul_left]
     refine tsum_congr fun k ↦ ?_
     rw [pow_succ' s, ENNReal.ofReal_mul hs.1.le]
@@ -226,13 +232,6 @@ theorem bergmanSq_of_hasSum {a : ℕ → ℂ} {f : ℂ → ℂ}
     ENNReal.ofReal_add (Nat.cast_nonneg k) zero_le_one, ENNReal.ofReal_natCast,
     ENNReal.ofReal_one]
 
-/-- The Taylor series of a polynomial is the finite sum of its monomials. -/
-private lemma hasSum_coeff_mul_pow (p : ℂ[X]) (z : ℂ) :
-    HasSum (fun k ↦ p.coeff k * z ^ k) (p.eval z) := by
-  rw [p.eval_eq_sum_range]
-  refine hasSum_sum_of_ne_finset_zero fun k hk ↦ ?_
-  rw [p.coeff_eq_zero_of_natDegree_lt (by simpa using hk), zero_mul]
-
 /-- The norm of a polynomial on a disc `B_ρ`, any `ρ ≥ 0` (before (7) in the paper). -/
 theorem setLIntegral_ball_eval (p : ℂ[X]) {ρ : ℝ} (hρ : 0 ≤ ρ) :
     ∫⁻ z in ball (0 : ℂ) ρ, ‖p.eval z‖ₑ ^ 2 =
@@ -263,7 +262,7 @@ private lemma inv_pi_mul_setLIntegral_ball_eval (p : ℂ[X]) {n : ℕ} (hp : p.n
   simp
 
 /-- The Bergman norm of a polynomial of degree at most `n`, as a finite sum. -/
-private lemma bergmanSq_eval_of_le (p : ℂ[X]) {n : ℕ} (hp : p.natDegree ≤ n) :
+theorem bergmanSq_eval_of_le (p : ℂ[X]) {n : ℕ} (hp : p.natDegree ≤ n) :
     bergmanSq (fun z ↦ p.eval z) =
       ENNReal.ofReal (∑ k ∈ Finset.range (n + 1), ‖p.coeff k‖ ^ 2 / (k + 1)) := by
   simpa [bergmanSq] using inv_pi_mul_setLIntegral_ball_eval p hp zero_le_one
@@ -271,8 +270,8 @@ private lemma bergmanSq_eval_of_le (p : ℂ[X]) {n : ℕ} (hp : p.natDegree ≤ 
 /-- The Bergman norm of a polynomial in terms of its coefficients. -/
 theorem bergmanSq_eval (p : ℂ[X]) :
     bergmanSq (fun z ↦ p.eval z) =
-      ENNReal.ofReal (∑ k ∈ Finset.range (p.natDegree + 1), ‖p.coeff k‖ ^ 2 / (k + 1)) := by
-  exact bergmanSq_eval_of_le p le_rfl
+      ENNReal.ofReal (∑ k ∈ Finset.range (p.natDegree + 1), ‖p.coeff k‖ ^ 2 / (k + 1)) :=
+  bergmanSq_eval_of_le p le_rfl
 
 /-- Polynomials belong to the Bergman space. -/
 theorem memBergman_eval (p : ℂ[X]) : MemBergman fun z ↦ p.eval z := by
@@ -351,14 +350,10 @@ theorem corollary2_1_const {γ : ℝ} (hγ : 0 < γ) {n : ℕ} (hn : 2 * γ ≤ 
   have hx : γ / n ≤ 1 / 2 := by
     rw [div_le_iff₀ hn0]
     linarith
-  have h1 := exp_neg_two_mul_le_pow hγ.le hn
-  have h2 : Real.exp (-(4 * γ)) = Real.exp (-(2 * γ)) ^ 2 := by
-    rw [← Real.exp_natCast_mul]
-    ring_nf
   have h3 : Real.exp (-(4 * γ)) / 4 ≤ (1 - γ / n) ^ (2 * n + 2) := by
-    rw [h2, pow_add, mul_comm 2 n, pow_mul, div_eq_mul_one_div]
-    gcongr
-    nlinarith
+    rw [pow_add, div_eq_mul_one_div]
+    exact mul_le_mul (exp_neg_four_mul_le_pow hγ.le hn) (by nlinarith) (by norm_num)
+      (by rw [pow_mul]; positivity)
   linarith
 
 /-- **Corollary 2.1**, last part: for small `γ` the mass near the boundary is small, uniformly in

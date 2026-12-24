@@ -20,3 +20,5 @@
 
 ## Implementation notes (`NoHardySampling`)
 * As in the document: finite Blaschke products replace the infinite product of the paper.
+* The product is `TauCeti.blaschkeProduct`. That its norm in `H²` is `1` is the private lemma
+  `hardySq_eq_one_of_norm_eq_one` (continuity on the closed disc is enough).

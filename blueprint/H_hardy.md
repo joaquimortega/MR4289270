@@ -8,9 +8,7 @@
 7. (35): termwise, `sampleSum`-type comparison; constants as in the statement (`c n ≤ K_n` gives `c/K_n ≤ 1/n`; `K_n ≤ Cn` gives `1/n ≤ C/K_n`).
 
 ## Implementation notes
-* Items 2 and 3: Parseval on the circle of radius `r < 1` is obtained from the polynomial identity
-  (item 1) applied to the partial sums, and dominated convergence (`hasSum_circleAverage`, private
-  in `HardyKernels`). `BergmanNorm` has a private lemma for the same identity, proved through
-  Fourier series on the circle (`lintegral_circleMap_enorm_sq`): the two could be unified.
+* Items 2 and 3: the Parseval identity is `hasSum_sq_norm_circleAverage` of `BergmanNorm`; the
+  polynomial identity with any bound of the degree (item 1) follows from it.
 * Item 6: the upper bound uses `K_n((1-x)⁻¹) = (1-x)^{-2n} K_n(1-x)` (reflection of the sum) and
   `K_n(1-x) ≤ 1/x`, instead of the closed formula; same constants.
